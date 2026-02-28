@@ -30,6 +30,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $preferred_stage = $_POST['preferred_stage'] ?? 'Idea';
     $commitment_level = $_POST['commitment_level'] ?? 'part-time';
     $risk_tolerance = $_POST['risk_tolerance'] ?? 'medium';
+    $preferred_working_style = $_POST['preferred_working_style'] ?? 'hybrid';
+    $availability = trim($_POST['availability'] ?? '');
     $equity_expectations = trim($_POST['equity_expectations'] ?? '');
     $preferred_co_founder_skills = isset($_POST['preferred_co_founder_skills']) ? implode(',', $_POST['preferred_co_founder_skills']) : '';
     $bio = trim($_POST['bio'] ?? '');
@@ -48,6 +50,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             preferred_stage = ?, 
             commitment_level = ?, 
             risk_tolerance = ?, 
+            preferred_working_style = ?,
+            availability = ?,
             equity_expectations = ?, 
             preferred_co_founder_skills = ?, 
             bio = ?,
@@ -66,6 +70,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $preferred_stage, 
                 $commitment_level, 
                 $risk_tolerance, 
+                $preferred_working_style,
+                $availability,
                 $equity_expectations, 
                 $preferred_co_founder_skills, 
                 $bio,
@@ -131,8 +137,8 @@ $all_industries = ['AI & Machine Learning', 'Fintech', 'SaaS', 'Climate Tech', '
 
 <div class="card" style="width: 100%; max-width: 700px;">
     <div class="logo" style="text-align: center; margin-bottom: 20px;"><?= htmlspecialchars($platformName) ?></div>
-    <h2 style="margin-bottom: 10px; text-align: center;">Welcome, <?= htmlspecialchars($user['full_name']) ?></h2>
-    <p style="text-align: center; color: var(--text-secondary); margin-bottom: 30px;">Tell us about your background and interests to help us find the best matches.</p>
+    <h2 style="margin-bottom: 10px; text-align: center;">Partner Questionnaire</h2>
+    <p style="text-align: center; color: var(--text-secondary); margin-bottom: 30px;">Tell us about your background to help us find the best co-founder matches.</p>
 
     <div class="step-indicator">
         <div class="step-dot active" id="dot-1"></div>
@@ -230,20 +236,36 @@ $all_industries = ['AI & Machine Learning', 'Fintech', 'SaaS', 'Climate Tech', '
         <!-- Step 4: Founder Preferences -->
         <div class="step" id="step-4">
             <h3 style="margin-bottom: 20px;">4. Founder Preferences</h3>
-            <div class="form-group">
-                <label>Commitment level</label>
-                <select name="commitment_level">
-                    <option value="part-time">Part-time</option>
-                    <option value="full-time">Full-time</option>
-                </select>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                <div class="form-group">
+                    <label>Commitment level</label>
+                    <select name="commitment_level">
+                        <option value="part-time">Part-time</option>
+                        <option value="full-time">Full-time</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Risk tolerance</label>
+                    <select name="risk_tolerance">
+                        <option value="low">Low</option>
+                        <option value="medium">Medium</option>
+                        <option value="high">High</option>
+                    </select>
+                </div>
             </div>
-            <div class="form-group">
-                <label>Risk tolerance</label>
-                <select name="risk_tolerance">
-                    <option value="low">Low</option>
-                    <option value="medium">Medium</option>
-                    <option value="high">High</option>
-                </select>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                <div class="form-group">
+                    <label>Working Style</label>
+                    <select name="preferred_working_style">
+                        <option value="hybrid">Hybrid</option>
+                        <option value="remote">Remote</option>
+                        <option value="in-person">In-person</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Availability</label>
+                    <input type="text" name="availability" placeholder="e.g. Weeknights & Weekends">
+                </div>
             </div>
             <div class="form-group">
                 <label>Equity expectations</label>
@@ -266,7 +288,7 @@ $all_industries = ['AI & Machine Learning', 'Fintech', 'SaaS', 'Climate Tech', '
             </div>
             <div style="display: flex; justify-content: space-between; margin-top: 30px;">
                 <button type="button" class="btn" style="border: 1px solid var(--border-color);" onclick="nextStep(3)">Back</button>
-                <button type="submit" class="btn btn-primary">Complete Onboarding</button>
+                <button type="submit" class="btn btn-primary">Complete Questionnaire</button>
             </div>
         </div>
     </form>
@@ -281,6 +303,7 @@ $all_industries = ['AI & Machine Learning', 'Fintech', 'SaaS', 'Climate Tech', '
         for (let i = 1; i <= step; i++) {
             document.getElementById('dot-' + i).classList.add('active');
         }
+        window.scrollTo(0, 0);
     }
 
     document.getElementById('prevExp').addEventListener('change', function() {

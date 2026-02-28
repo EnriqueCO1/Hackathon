@@ -20,7 +20,7 @@ if ($user['role'] === 'founder') {
     $myStartups = $stmt->fetchAll();
 } else {
     // Investors see all public startups
-    $stmt = db()->prepare("SELECT * FROM startups WHERE status = 'public' ORDER BY created_at DESC");
+    $stmt = db()->prepare("SELECT s.*, u.full_name as founder_name FROM startups s JOIN users u ON s.founder_id = u.id WHERE s.status = 'public' ORDER BY s.created_at DESC");
     $stmt->execute();
     $myStartups = $stmt->fetchAll();
 }
@@ -30,7 +30,7 @@ if ($user['role'] === 'founder') {
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>My Startups — <?= htmlspecialchars($platformName) ?></title>
+    <title><?= $user['role'] === 'founder' ? 'My Startups' : 'Browse Startups' ?> — <?= htmlspecialchars($platformName) ?></title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/custom.css?v=<?php echo time(); ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -43,9 +43,9 @@ if ($user['role'] === 'founder') {
         <nav class="nav-links">
             <?php if ($user['role'] === 'founder'): ?>
                 <a href="startups.php" class="active">My Startups</a>
-                <a href="partners.php">Find Partners</a>
+                <a href="discover.php">Find Partners</a>
             <?php else: ?>
-                <a href="discover.php">Discover</a>
+                <a href="startups.php" class="active">Browse Startups</a>
                 <a href="portfolio.php">Portfolio</a>
             <?php endif; ?>
             <a href="messages.php">Messages</a>
@@ -62,7 +62,7 @@ if ($user['role'] === 'founder') {
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 40px;">
         <div>
             <h1><?= $user['role'] === 'founder' ? 'My Startups' : 'Student Startups' ?></h1>
-            <p style="color: var(--text-secondary);">Manage and track your ventures.</p>
+            <p style="color: var(--text-secondary);"><?= $user['role'] === 'founder' ? 'Manage and track your ventures.' : 'Discover the next generation of student-led innovation.' ?></p>
         </div>
         <?php if ($user['role'] === 'founder'): ?>
             <a href="start_funding.php" class="btn btn-primary">List New Startup</a>
@@ -83,7 +83,12 @@ if ($user['role'] === 'founder') {
             <?php foreach ($myStartups as $startup): ?>
                 <div class="card">
                     <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 15px;">
-                        <h3 style="margin: 0;"><?= htmlspecialchars($startup['name']) ?></h3>
+                        <div>
+                            <h3 style="margin: 0;"><?= htmlspecialchars($startup['name']) ?></h3>
+                            <?php if ($user['role'] === 'investor'): ?>
+                                <div style="font-size: 12px; color: var(--text-secondary); margin-top: 4px;">by <?= htmlspecialchars($startup['founder_name']) ?></div>
+                            <?php endif; ?>
+                        </div>
                         <span style="font-size: 10px; text-transform: uppercase; padding: 4px 8px; background: rgba(0, 242, 255, 0.1); color: var(--accent-blue); border-radius: 4px; border: 1px solid rgba(0, 242, 255, 0.3);">
                             <?= htmlspecialchars($startup['status']) ?>
                         </span>
@@ -94,10 +99,10 @@ if ($user['role'] === 'founder') {
                     <div style="margin-bottom: 20px;">
                         <div style="display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 8px;">
                             <span>Progress</span>
-                            <span><?= round(($startup['funding_raised'] / $startup['funding_target']) * 100) ?>%</span>
+                            <span><?= round(($startup['funding_raised'] / ($startup['funding_target'] ?: 1)) * 100) ?>%</span>
                         </div>
                         <div style="width: 100%; height: 8px; background: var(--border-color); border-radius: 4px; overflow: hidden;">
-                            <div style="width: <?= min(100, ($startup['funding_raised'] / $startup['funding_target']) * 100) ?>%; height: 100%; background: var(--gradient-primary);"></div>
+                            <div style="width: <?= min(100, ($startup['funding_raised'] / ($startup['funding_target'] ?: 1)) * 100) ?>%; height: 100%; background: var(--gradient-primary);"></div>
                         </div>
                     </div>
                     <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border-color); padding-top: 20px;">
@@ -109,13 +114,36 @@ if ($user['role'] === 'founder') {
                             <div style="font-size: 10px; color: var(--text-secondary); text-transform: uppercase;">Target</div>
                             <div style="font-weight: 700; color: #fff;">£<?= number_format($startup['funding_target'], 0) ?></div>
                         </div>
-                        <a href="startup_details.php?id=<?= $startup['id'] ?>" class="btn btn-secondary" style="padding: 8px 16px; font-size: 12px;">Manage</a>
+                        <a href="startup_details.php?id=<?= $startup['id'] ?>" class="btn btn-secondary" style="padding: 8px 16px; font-size: 12px;"><?= $user['role'] === 'founder' ? 'Manage' : 'View' ?></a>
                     </div>
                 </div>
             <?php endforeach; ?>
         <?php endif; ?>
     </div>
 </main>
+
+<style>
+    header {
+        background: rgba(10, 10, 10, 0.8);
+        backdrop-filter: blur(20px);
+        border-bottom: 1px solid var(--border-color);
+        padding: 15px 0;
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+    }
+    .nav-links a {
+        color: var(--text-secondary);
+        text-decoration: none;
+        margin: 0 15px;
+        font-size: 14px;
+        font-weight: 500;
+        transition: color 0.2s;
+    }
+    .nav-links a:hover, .nav-links a.active {
+        color: #fff;
+    }
+</style>
 
 </body>
 </html>

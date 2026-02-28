@@ -68,9 +68,9 @@ function number_get_formatted($num) {
         <nav class="nav-links">
             <?php if ($user['role'] === 'founder'): ?>
                 <a href="startups.php">My Startups</a>
-                <a href="partners.php">Find Partners</a>
+                <a href="discover.php">Find Partners</a>
             <?php else: ?>
-                <a href="discover.php">Discover</a>
+                <a href="startups.php">Browse Startups</a>
                 <a href="portfolio.php">Portfolio</a>
             <?php endif; ?>
             <a href="messages.php">Messages</a>
@@ -126,14 +126,14 @@ function number_get_formatted($num) {
                 <div class="card" style="margin-bottom: 30px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px;">
                         <h3 style="margin: 0;">Portfolio Overview</h3>
-                        <a href="discover.php" class="btn btn-primary" style="padding: 10px 20px; font-size: 14px;">Find New Deals</a>
+                        <a href="startups.php" class="btn btn-primary" style="padding: 10px 20px; font-size: 14px;">Find New Deals</a>
                     </div>
                     
                     <?php if (empty($myInvestments)): ?>
                         <div style="text-align: center; padding: 50px 0; background: rgba(255,255,255,0.02); border-radius: 16px; border: 1px dashed var(--border-color);">
                             <i class="fas fa-chart-line" style="font-size: 40px; color: var(--accent-blue); opacity: 0.5; margin-bottom: 15px;"></i>
                             <p style="color: var(--text-secondary); margin-bottom: 20px;">Browse the next generation of student-led innovation.</p>
-                            <a href="discover.php" class="btn btn-primary">Start Investing</a>
+                            <a href="startups.php" class="btn btn-primary">Start Investing</a>
                         </div>
                     <?php else: ?>
                         <div style="display: grid; grid-template-columns: 1fr; gap: 15px;">
@@ -194,10 +194,18 @@ function number_get_formatted($num) {
                 <?php endif; ?>
             </div>
 
-            <div class="card" style="background: var(--gradient-primary); color: #fff; border: none;">
+            <?php if ($user['role'] === 'founder'): ?>
+            <div class="card" style="background: var(--gradient-primary); color: #fff; border: none; margin-bottom: 30px;">
+                <h3 style="color: #fff; margin-bottom: 10px;">Find Partners</h3>
+                <p style="font-size: 14px; opacity: 0.9; margin-bottom: 20px;">Ready to find your perfect co-founder? Start swiping through profiles.</p>
+                <a href="discover.php" class="btn" style="width: 100%; background: #fff; color: var(--accent-blue); font-weight: 700; text-align: center; display: block; text-decoration: none;">Start Matching</a>
+            </div>
+            <?php endif; ?>
+
+            <div class="card" style="background: rgba(255,255,255,0.05); color: #fff; border: 1px solid var(--border-color);">
                 <h3 style="color: #fff; margin-bottom: 10px;">Gatsby Pro</h3>
                 <p style="font-size: 14px; opacity: 0.9; margin-bottom: 20px;">Get advanced analytics and direct intros to top-tier VC scouts.</p>
-                <button class="btn" style="width: 100%; background: #fff; color: var(--accent-blue); font-weight: 700;">Learn More</button>
+                <button class="btn btn-secondary" style="width: 100%;">Learn More</button>
             </div>
         </div>
     </div>
