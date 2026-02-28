@@ -3,6 +3,9 @@ header('Content-Type: application/json');
 require_once __DIR__ . '/../db/config.php';
 require_once __DIR__ . '/../ai/LocalAIApi.php';
 
+session_start();
+$user_id = $_SESSION['user_id'] ?? null;
+
 $input = json_decode(file_get_contents('php://input'), true);
 $message = $input['message'] ?? '';
 
@@ -42,12 +45,12 @@ try {
     if (!empty($response['success'])) {
         $aiReply = LocalAIApi::extractText($response);
         
-        // 4. Save to Database
+        // 4. Save to Database (ai_chats table)
         try {
-            $stmt = db()->prepare("INSERT INTO messages (user_message, ai_response) VALUES (?, ?)");
-            $stmt->execute([$message, $aiReply]);
+            $stmt = db()->prepare("INSERT INTO ai_chats (user_id, user_message, ai_response) VALUES (?, ?, ?)");
+            $stmt->execute([$user_id, $message, $aiReply]);
         } catch (Exception $e) {
-            error_log("DB Save Error: " . $e->getMessage());
+            error_log("AI DB Save Error: " . $e->getMessage());
             // Continue even if save fails, so the user still gets a reply
         }
 
