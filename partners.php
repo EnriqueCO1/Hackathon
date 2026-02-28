@@ -378,7 +378,7 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
             <h3 style="margin-bottom: 20px; font-size: 18px; color: var(--text-secondary);">Your Recent Matches</h3>
             <div class="matches-scroller">
                 <?php foreach ($matches as $match): ?>
-                    <div class="match-card" onclick="location.href='messages.php?user_id=<?= $match['id'] ?>'">
+                    <div class="match-card" onclick="location.href='messages.php?chat_with=<?= $match['id'] ?>'">
                         <div class="match-avatar">
                             <?php if ($match['profile_photo']): ?>
                                 <img src="<?= htmlspecialchars($match['profile_photo']) ?>">
@@ -459,7 +459,7 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
         </div>
         <div class="browse-container">
             <?php foreach ($browseCandidates as $c): ?>
-                <div class="candidate-card" onclick="location.href='messages.php?user_id=<?= $c['id'] ?>'">
+                <div class="candidate-card" onclick="location.href='messages.php?chat_with=<?= $c['id'] ?>'">
                     <?php if ($c['score'] >= 10): ?>
                         <div class="score-indicator"><i class="fas fa-star"></i> Top Match</div>
                     <?php endif; ?>
