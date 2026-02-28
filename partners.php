@@ -17,39 +17,38 @@ if (!$user || $user['role'] !== 'founder') {
     exit;
 }
 
-// Onboarding check
 if (!$user['onboarding_completed']) {
     header("Location: founder_onboarding.php");
     exit;
 }
 
-// Skill-based Matching Helper
+// Blocked users filter
+$stmt = db()->prepare("SELECT blocked_id FROM blocked_users WHERE blocker_id = ?");
+$stmt->execute([$current_user_id]);
+$blocked_ids = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+$stmt = db()->prepare("SELECT blocker_id FROM blocked_users WHERE blocked_id = ?");
+$stmt->execute([$current_user_id]);
+$blocked_by_ids = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+$all_blocked = array_unique(array_merge($blocked_ids, $blocked_by_ids));
+$placeholders = empty($all_blocked) ? "0" : implode(',', array_fill(0, count($all_blocked), '?'));
+
 function calculateMatchScore($me, $them) {
     $score = 0;
-    
-    // 1. My preferred skills vs Their skills
     $myNeeds = array_filter(array_map('trim', explode(',', strtolower($me['preferred_co_founder_skills'] ?? ''))));
     $theirSkills = array_filter(array_map('trim', explode(',', strtolower($them['skills'] ?? ''))));
     $skillMatches = array_intersect($myNeeds, $theirSkills);
     $score += count($skillMatches) * 10;
-    
-    // 2. Their preferred skills vs My skills
     $theirNeeds = array_filter(array_map('trim', explode(',', strtolower($them['preferred_co_founder_skills'] ?? ''))));
     $mySkills = array_filter(array_map('trim', explode(',', strtolower($me['skills'] ?? ''))));
     $reciprocalMatches = array_intersect($theirNeeds, $mySkills);
     $score += count($reciprocalMatches) * 10;
-    
-    // 3. Industry overlap
     $myIndustries = array_filter(array_map('trim', explode(',', strtolower($me['startup_industries'] ?? ''))));
     $theirIndustries = array_filter(array_map('trim', explode(',', strtolower($them['startup_industries'] ?? ''))));
     $industryMatches = array_intersect($myIndustries, $theirIndustries);
     $score += count($industryMatches) * 5;
-    
-    // 4. University match (bonus)
-    if (!empty($me['university']) && $me['university'] === $them['university']) {
-        $score += 5;
-    }
-    
+    if (!empty($me['university']) && $me['university'] === $them['university']) { $score += 5; }
     return [
         'total' => $score,
         'skillMatches' => array_values($skillMatches),
@@ -57,27 +56,23 @@ function calculateMatchScore($me, $them) {
     ];
 }
 
-// Handle Swipe Logic
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'swipe') {
     header('Content-Type: application/json');
     $swiped_id = (int)$_POST['swiped_id'];
-    $direction = $_POST['direction']; // 'like' or 'dislike'
-    
+    $direction = $_POST['direction'];
     if ($swiped_id > 0 && in_array($direction, ['like', 'dislike'])) {
         $stmt = db()->prepare("INSERT IGNORE INTO swipes (swiper_id, swiped_id, direction) VALUES (?, ?, ?)");
         $stmt->execute([$current_user_id, $swiped_id, $direction]);
-        
         $isMatch = false;
         if ($direction === 'like') {
             $stmt = db()->prepare("SELECT id FROM swipes WHERE swiper_id = ? AND swiped_id = ? AND direction = 'like'");
             $stmt->execute([$swiped_id, $current_user_id]);
             if ($stmt->fetch()) {
                 $isMatch = true;
-                $stmt = db()->prepare("INSERT IGNORE INTO matches (user1_id, user2_id) VALUES (?, ?)");
+                $stmt = db()->prepare("INSERT INTO matches (user1_id, user2_id, status) VALUES (?, ?, 'active') ON DUPLICATE KEY UPDATE status = 'active'");
                 $u1 = min($current_user_id, $swiped_id);
                 $u2 = max($current_user_id, $swiped_id);
                 $stmt->execute([$u1, $u2]);
-                
                 $stmt = db()->prepare("INSERT INTO notifications (user_id, content) VALUES (?, ?)");
                 $stmt->execute([$swiped_id, "You have a new match! Start a conversation now."]);
                 $stmt->execute([$current_user_id, "You have a new match! Start a conversation now."]);
@@ -90,26 +85,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     exit;
 }
 
-// Fetch matches
-$stmt = db()->prepare("
+// Fetch active matches not blocked
+$sql = "
     SELECT u.*, m.created_at as matched_at FROM matches m
     JOIN users u ON (m.user1_id = u.id OR m.user2_id = u.id)
-    WHERE (m.user1_id = ? OR m.user2_id = ?) AND u.id != ?
+    WHERE (m.user1_id = ? OR m.user2_id = ?) 
+    AND u.id != ? 
+    AND m.status = 'active'
+    AND u.id NOT IN ($placeholders)
     ORDER BY m.created_at DESC
-");
-$stmt->execute([$current_user_id, $current_user_id, $current_user_id]);
+";
+$stmt = db()->prepare($sql);
+$stmt->execute(array_merge([$current_user_id, $current_user_id, $current_user_id], $all_blocked ?: []));
 $matches = $stmt->fetchAll();
 
-// Fetch swipe candidates with scoring
-$stmt = db()->prepare("
+// Fetch swipe candidates
+$sql = "
     SELECT * FROM users 
     WHERE role = 'founder' 
     AND id != ? 
     AND onboarding_completed = 1
     AND id NOT IN (SELECT swiped_id FROM swipes WHERE swiper_id = ?)
+    AND id NOT IN ($placeholders)
     LIMIT 50
-");
-$stmt->execute([$current_user_id, $current_user_id]);
+";
+$stmt = db()->prepare($sql);
+$stmt->execute(array_merge([$current_user_id, $current_user_id], $all_blocked ?: []));
 $allCandidates = $stmt->fetchAll();
 
 foreach ($allCandidates as &$c) {
@@ -121,8 +122,8 @@ $swipeCandidates = array_slice($allCandidates, 0, 10);
 
 // Fetch partners for Browse view
 $search = $_GET['q'] ?? '';
-$where = "role = 'founder' AND id != ? AND onboarding_completed = 1 AND id NOT IN (SELECT swiped_id FROM swipes WHERE swiper_id = ?)";
-$params = [$current_user_id, $current_user_id];
+$where = "role = 'founder' AND id != ? AND onboarding_completed = 1 AND id NOT IN (SELECT swiped_id FROM swipes WHERE swiper_id = ?) AND id NOT IN ($placeholders)";
+$params = array_merge([$current_user_id, $current_user_id], $all_blocked ?: []);
 if ($search) {
     $where .= " AND (full_name LIKE ? OR skills LIKE ? OR university LIKE ? OR startup_industries LIKE ?)";
     $params[] = "%$search%";
@@ -154,138 +155,25 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
     <link rel="stylesheet" href="assets/css/custom.css?v=<?php echo time(); ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
-        .page-header {
-            padding: 60px 0 40px;
-            text-align: center;
-        }
-        .page-header h1 {
-            font-size: 48px;
-            font-weight: 800;
-            margin-bottom: 12px;
-            background: var(--gradient-primary);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-        .page-header p {
-            color: var(--text-secondary);
-            font-size: 18px;
-        }
-
-        /* Matches Scroller */
-        .matches-section {
-            margin-bottom: 50px;
-        }
-        .matches-scroller {
-            display: flex;
-            gap: 20px;
-            overflow-x: auto;
-            padding: 15px 5px;
-            scrollbar-width: none;
-        }
+        .page-header { padding: 60px 0 40px; text-align: center; }
+        .page-header h1 { font-size: 48px; font-weight: 800; margin-bottom: 12px; background: var(--gradient-primary); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .page-header p { color: var(--text-secondary); font-size: 18px; }
+        .matches-section { margin-bottom: 50px; }
+        .matches-scroller { display: flex; gap: 20px; overflow-x: auto; padding: 15px 5px; scrollbar-width: none; }
         .matches-scroller::-webkit-scrollbar { display: none; }
-        .match-card {
-            flex: 0 0 80px;
-            text-align: center;
-            cursor: pointer;
-            transition: transform 0.2s;
-        }
+        .match-card { flex: 0 0 80px; text-align: center; cursor: pointer; transition: transform 0.2s; }
         .match-card:hover { transform: scale(1.05); }
-        .match-avatar {
-            width: 80px;
-            height: 80px;
-            border-radius: 24px;
-            background: var(--surface-color);
-            border: 2px solid var(--accent-blue);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 28px;
-            font-weight: 700;
-            color: #fff;
-            margin-bottom: 8px;
-            box-shadow: 0 10px 20px rgba(0, 242, 255, 0.2);
-            position: relative;
-        }
+        .match-avatar { width: 80px; height: 80px; border-radius: 24px; background: var(--surface-color); border: 2px solid var(--accent-blue); display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 700; color: #fff; margin-bottom: 8px; box-shadow: 0 10px 20px rgba(0, 242, 255, 0.2); position: relative; }
         .match-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 22px; }
         .match-name { font-size: 12px; font-weight: 600; color: var(--text-primary); }
-
-        /* Tabs */
-        .tabs {
-            display: flex;
-            justify-content: center;
-            gap: 15px;
-            margin-bottom: 40px;
-        }
-        .tab-btn {
-            padding: 12px 24px;
-            border-radius: 50px;
-            background: var(--surface-color);
-            border: 1px solid var(--border-color);
-            color: var(--text-secondary);
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.3s;
-        }
-        .tab-btn.active {
-            background: var(--gradient-primary);
-            color: #fff;
-            border-color: transparent;
-            box-shadow: 0 10px 20px rgba(0, 122, 255, 0.3);
-        }
-
-        /* Swipe UI */
-        .swipe-container {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            padding: 20px 0;
-        }
-        .card-stack {
-            position: relative;
-            width: 100%;
-            max-width: 400px;
-            height: 550px;
-        }
-        .swipe-card {
-            position: absolute;
-            width: 100%;
-            height: 100%;
-            background: var(--surface-color);
-            border: 1px solid var(--border-color);
-            border-radius: 32px;
-            overflow: hidden;
-            box-shadow: 0 20px 40px rgba(0,0,0,0.4);
-            transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.5s ease;
-            cursor: grab;
-            display: flex;
-            flex-direction: column;
-        }
-        .card-header-img {
-            height: 280px;
-            background: var(--gradient-primary);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 100px;
-            color: rgba(255,255,255,0.2);
-            position: relative;
-        }
-        .match-badge {
-            position: absolute;
-            top: 20px;
-            right: 20px;
-            background: rgba(0,0,0,0.6);
-            backdrop-filter: blur(10px);
-            padding: 8px 16px;
-            border-radius: 50px;
-            color: var(--accent-blue);
-            font-weight: 700;
-            font-size: 14px;
-            border: 1px solid var(--accent-blue);
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
+        .tabs { display: flex; justify-content: center; gap: 15px; margin-bottom: 40px; }
+        .tab-btn { padding: 12px 24px; border-radius: 50px; background: var(--surface-color); border: 1px solid var(--border-color); color: var(--text-secondary); font-weight: 600; cursor: pointer; transition: all 0.3s; }
+        .tab-btn.active { background: var(--gradient-primary); color: #fff; border-color: transparent; box-shadow: 0 10px 20px rgba(0, 122, 255, 0.3); }
+        .swipe-container { display: flex; flex-direction: column; align-items: center; padding: 20px 0; }
+        .card-stack { position: relative; width: 100%; max-width: 400px; height: 550px; }
+        .swipe-card { position: absolute; width: 100%; height: 100%; background: var(--surface-color); border: 1px solid var(--border-color); border-radius: 32px; overflow: hidden; box-shadow: 0 20px 40px rgba(0,0,0,0.4); transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.5s ease; cursor: grab; display: flex; flex-direction: column; }
+        .card-header-img { height: 280px; background: var(--gradient-primary); display: flex; align-items: center; justify-content: center; font-size: 100px; color: rgba(255,255,255,0.2); position: relative; }
+        .match-badge { position: absolute; top: 20px; right: 20px; background: rgba(0,0,0,0.6); backdrop-filter: blur(10px); padding: 8px 16px; border-radius: 50px; color: var(--accent-blue); font-weight: 700; font-size: 14px; border: 1px solid var(--accent-blue); display: flex; align-items: center; gap: 8px; }
         .card-details { padding: 25px; flex-grow: 1; display: flex; flex-direction: column; }
         .card-title { font-size: 26px; font-weight: 800; margin-bottom: 5px; }
         .card-subtitle { font-size: 14px; color: var(--accent-blue); font-weight: 600; margin-bottom: 15px; }
@@ -293,52 +181,18 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
         .card-tags { display: flex; flex-wrap: wrap; gap: 8px; }
         .card-tag { font-size: 11px; padding: 5px 12px; background: rgba(255,255,255,0.05); border-radius: 20px; border: 1px solid var(--border-color); }
         .card-tag.highlight { border-color: var(--accent-blue); color: var(--accent-blue); background: rgba(0, 242, 255, 0.05); }
-
         .swipe-actions { display: flex; gap: 20px; margin-top: 30px; }
-        .action-btn {
-            width: 70px; height: 70px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-            font-size: 28px; cursor: pointer; border: none; transition: transform 0.2s; box-shadow: 0 10px 20px rgba(0,0,0,0.2);
-        }
+        .action-btn { width: 70px; height: 70px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 28px; cursor: pointer; border: none; transition: transform 0.2s; box-shadow: 0 10px 20px rgba(0,0,0,0.2); }
         .action-btn:hover { transform: scale(1.1); }
         .btn-dislike { background: #1a1a24; color: #ff3b30; border: 1px solid rgba(255, 39, 48, 0.2); }
         .btn-like { background: var(--gradient-primary); color: #fff; }
-
-        /* Browse UI */
-        .browse-container {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-            gap: 25px;
-        }
-        .candidate-card {
-            background: var(--card-bg);
-            border: 1px solid var(--border-color);
-            border-radius: 24px;
-            padding: 25px;
-            transition: transform 0.3s;
-            cursor: pointer;
-            position: relative;
-        }
+        .browse-container { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 25px; }
+        .candidate-card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 24px; padding: 25px; transition: transform 0.3s; cursor: pointer; position: relative; }
         .candidate-card:hover { transform: translateY(-5px); border-color: var(--accent-blue); }
         .candidate-header { display: flex; gap: 15px; align-items: center; margin-bottom: 20px; }
         .candidate-avatar { width: 60px; height: 60px; border-radius: 18px; background: var(--gradient-primary); display: flex; align-items: center; justify-content: center; font-weight: 700; color: #fff; font-size: 20px; }
-
-        .score-indicator {
-            position: absolute;
-            top: 25px;
-            right: 25px;
-            font-size: 11px;
-            font-weight: 700;
-            color: var(--accent-blue);
-            text-transform: uppercase;
-        }
-
-        /* Match Modal */
-        #match-modal {
-            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(10, 10, 15, 0.95); z-index: 2000; display: none;
-            align-items: center; justify-content: center; text-align: center;
-            backdrop-filter: blur(20px);
-        }
+        .score-indicator { position: absolute; top: 25px; right: 25px; font-size: 11px; font-weight: 700; color: var(--accent-blue); text-transform: uppercase; }
+        #match-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(10, 10, 15, 0.95); z-index: 2000; display: none; align-items: center; justify-content: center; text-align: center; backdrop-filter: blur(20px); }
         .match-popup { max-width: 400px; padding: 40px; }
         .match-title { font-size: 56px; font-weight: 900; background: var(--gradient-primary); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 20px; }
     </style>
@@ -514,72 +368,38 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
         document.getElementById('tab-swipe').classList.toggle('active', tab === 'swipe');
         document.getElementById('tab-browse').classList.toggle('active', tab === 'browse');
     }
-
     function handleSwipe(direction) {
         const stack = document.getElementById('card-stack');
         const cards = stack.querySelectorAll('.swipe-card');
         if (cards.length === 0) return;
-        
         const topCard = cards[cards.length - 1];
         const swipedId = topCard.getAttribute('data-id');
-        
-        // Animation
         const rotate = direction === 'like' ? 30 : -30;
         const x = direction === 'like' ? 1000 : -1000;
         topCard.style.transform = `translateX(${x}px) rotate(${rotate}deg)`;
         topCard.style.opacity = '0';
-        
-        // POST request
         const fd = new FormData();
         fd.append('action', 'swipe');
         fd.append('swiped_id', swipedId);
         fd.append('direction', direction);
-
         fetch('partners.php', { method: 'POST', body: fd })
         .then(r => r.json())
         .then(data => {
-            if (data.match) {
-                document.getElementById('match-modal').style.display = 'flex';
-            }
+            if (data.match) { document.getElementById('match-modal').style.display = 'flex'; }
             setTimeout(() => {
                 topCard.remove();
-                if (stack.querySelectorAll('.swipe-card').length === 0) {
-                    location.reload(); 
-                }
+                if (stack.querySelectorAll('.swipe-card').length === 0) { location.reload(); }
             }, 500);
         });
     }
-
-    function closeMatch() {
-        document.getElementById('match-modal').style.display = 'none';
-    }
+    function closeMatch() { document.getElementById('match-modal').style.display = 'none'; }
 </script>
 
 <style>
-    header {
-        background: rgba(10, 10, 15, 0.8);
-        backdrop-filter: blur(20px);
-        border-bottom: 1px solid var(--border-color);
-        padding: 15px 0;
-        position: sticky;
-        top: 0;
-        z-index: 1000;
-    }
-    .nav-links a {
-        color: var(--text-secondary);
-        text-decoration: none;
-        margin: 0 15px;
-        font-size: 14px;
-        font-weight: 500;
-        transition: color 0.2s;
-    }
-    .nav-links a:hover, .nav-links a.active {
-        color: #fff;
-    }
-    .form-control:focus {
-        outline: none;
-        border-color: var(--accent-blue);
-    }
+    header { background: rgba(10, 10, 15, 0.8); backdrop-filter: blur(20px); border-bottom: 1px solid var(--border-color); padding: 15px 0; position: sticky; top: 0; z-index: 1000; }
+    .nav-links a { color: var(--text-secondary); text-decoration: none; margin: 0 15px; font-size: 14px; font-weight: 500; transition: color 0.2s; }
+    .nav-links a:hover, .nav-links a.active { color: #fff; }
+    .form-control:focus { outline: none; border-color: var(--accent-blue); }
 </style>
 
 </body>

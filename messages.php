@@ -14,7 +14,7 @@ $user = $stmt->fetch();
 
 $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
 
-// Handle Accept/Reject Actions
+// Handle Actions (Accept/Reject/Unmatch/Block)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && isset($_POST['other_user_id'])) {
     $other_id = (int)$_POST['other_user_id'];
     $action = $_POST['action'];
@@ -22,11 +22,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && isset($_
     if ($action === 'accept') {
         $stmt = db()->prepare("UPDATE messages SET status = 'accepted' WHERE sender_id = ? AND receiver_id = ? AND status = 'pending'");
         $stmt->execute([$other_id, $user_id]);
-        
-        // Notify the sender
         $stmt = db()->prepare("INSERT INTO notifications (user_id, content) VALUES (?, ?)");
         $stmt->execute([$other_id, "Your message request to " . $user['full_name'] . " has been accepted."]);
-        
         header("Location: messages.php?chat_with=$other_id");
         exit;
     } elseif ($action === 'reject') {
@@ -34,13 +31,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && isset($_
         $stmt->execute([$other_id, $user_id]);
         header("Location: messages.php");
         exit;
+    } elseif ($action === 'unmatch') {
+        $stmt = db()->prepare("UPDATE matches SET status = 'unmatched' WHERE (user1_id = ? AND user2_id = ?) OR (user1_id = ? AND user2_id = ?)");
+        $stmt->execute([$user_id, $other_id, $other_id, $user_id]);
+        header("Location: messages.php");
+        exit;
+    } elseif ($action === 'block') {
+        $stmt = db()->prepare("INSERT IGNORE INTO blocked_users (blocker_id, blocked_id) VALUES (?, ?)");
+        $stmt->execute([$user_id, $other_id]);
+        // Also unmatch if they were matched
+        $stmt = db()->prepare("UPDATE matches SET status = 'unmatched' WHERE (user1_id = ? AND user2_id = ?) OR (user1_id = ? AND user2_id = ?)");
+        $stmt->execute([$user_id, $other_id, $other_id, $user_id]);
+        header("Location: messages.php");
+        exit;
     }
 }
 
-// Fetch Matches for Founders
+// Fetch Blocked Users to filter them out
+$stmt = db()->prepare("SELECT blocked_id FROM blocked_users WHERE blocker_id = ?");
+$stmt->execute([$user_id]);
+$blocked_ids = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+$stmt = db()->prepare("SELECT blocker_id FROM blocked_users WHERE blocked_id = ?");
+$stmt->execute([$user_id]);
+$blocked_by_ids = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+$all_blocked = array_unique(array_merge($blocked_ids, $blocked_by_ids));
+$placeholders = empty($all_blocked) ? "0" : implode(',', array_fill(0, count($all_blocked), '?'));
+
+// Fetch Matches for Founders (active only, not blocked)
 $matches = [];
 if ($user['role'] === 'founder') {
-    $stmt = db()->prepare("
+    $sql = "
         SELECT m.*, 
                u.full_name as match_name, 
                u.id as match_id,
@@ -50,21 +72,28 @@ if ($user['role'] === 'founder') {
         JOIN users u ON (m.user1_id = u.id OR m.user2_id = u.id)
         WHERE (m.user1_id = ? OR m.user2_id = ?) 
         AND u.id != ?
-    ");
-    $stmt->execute([$user_id, $user_id, $user_id]);
+        AND m.status = 'active'
+        AND u.id NOT IN ($placeholders)
+    ";
+    $stmt = db()->prepare($sql);
+    $params = array_merge([$user_id, $user_id, $user_id], $all_blocked ?: []);
+    $stmt->execute($params);
     $matches = $stmt->fetchAll();
 }
 
-// Fetch Conversations (accepted or pending from others)
-$stmt = db()->prepare("
+// Fetch Conversations (accepted or pending from others, excluding blocked)
+$sql = "
     SELECT DISTINCT u.id as other_user_id, u.full_name as other_user_name, u.role as other_role
     FROM messages m
     JOIN users u ON (m.sender_id = u.id OR m.receiver_id = u.id)
     WHERE ((m.sender_id = ? OR m.receiver_id = ?) AND u.id != ?)
     AND (m.status = 'accepted' OR (m.status = 'pending' AND m.receiver_id = ?))
+    AND u.id NOT IN ($placeholders)
     ORDER BY (SELECT MAX(created_at) FROM messages WHERE (sender_id = m.sender_id AND receiver_id = m.receiver_id) OR (sender_id = m.receiver_id AND receiver_id = m.sender_id)) DESC
-");
-$stmt->execute([$user_id, $user_id, $user_id, $user_id]);
+";
+$stmt = db()->prepare($sql);
+$params = array_merge([$user_id, $user_id, $user_id, $user_id], $all_blocked ?: []);
+$stmt->execute($params);
 $conversations = $stmt->fetchAll();
 
 $active_chat_id = isset($_GET['chat_with']) ? (int)$_GET['chat_with'] : null;
@@ -73,14 +102,20 @@ $active_chat_user = null;
 $chat_messages = [];
 $can_reply = true;
 $needs_acceptance = false;
+$is_currently_matched = false;
 
 if ($active_chat_id) {
+    // Check if blocked
+    if (in_array($active_chat_id, $all_blocked)) {
+        header("Location: messages.php");
+        exit;
+    }
+
     $stmt = db()->prepare("SELECT id, full_name, role FROM users WHERE id = ?");
     $stmt->execute([$active_chat_id]);
     $active_chat_user = $stmt->fetch();
     
     if ($active_chat_user) {
-        // Fetch messages (only show accepted or pending ones)
         $stmt = db()->prepare("
             SELECT * FROM messages 
             WHERE ((sender_id = ? AND receiver_id = ?) 
@@ -91,21 +126,19 @@ if ($active_chat_id) {
         $stmt->execute([$user_id, $active_chat_id, $active_chat_id, $user_id]);
         $chat_messages = $stmt->fetchAll();
         
-        // Check if there are any accepted messages or a match
         $stmt = db()->prepare("SELECT 1 FROM messages WHERE ((sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?)) AND status = 'accepted'");
         $stmt->execute([$user_id, $active_chat_id, $active_chat_id, $user_id]);
         $has_accepted = (bool)$stmt->fetchColumn();
         
-        $stmt = db()->prepare("SELECT 1 FROM matches WHERE (user1_id = ? AND user2_id = ?) OR (user1_id = ? AND user2_id = ?)");
+        $stmt = db()->prepare("SELECT 1 FROM matches WHERE ((user1_id = ? AND user2_id = ?) OR (user1_id = ? AND user2_id = ?)) AND status = 'active'");
         $stmt->execute([$user_id, $active_chat_id, $active_chat_id, $user_id]);
-        $has_match = (bool)$stmt->fetchColumn();
+        $is_currently_matched = (bool)$stmt->fetchColumn();
         
-        // If receiver of pending messages, can't reply yet
         $stmt = db()->prepare("SELECT 1 FROM messages WHERE sender_id = ? AND receiver_id = ? AND status = 'pending'");
         $stmt->execute([$active_chat_id, $user_id]);
         $has_pending_from_other = (bool)$stmt->fetchColumn();
         
-        if (!$has_accepted && !$has_match && $has_pending_from_other) {
+        if (!$has_accepted && !$is_currently_matched && $has_pending_from_other) {
             $can_reply = false;
             $needs_acceptance = true;
         }
@@ -116,29 +149,22 @@ if ($active_chat_id) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['content']) && $active_chat_id && $can_reply) {
     $content = trim($_POST['content']);
     if (!empty($content)) {
-        // Determine status
         $status = 'accepted';
-        
-        // Check if a match exists
-        $stmt = db()->prepare("SELECT 1 FROM matches WHERE (user1_id = ? AND user2_id = ?) OR (user1_id = ? AND user2_id = ?)");
+        $stmt = db()->prepare("SELECT 1 FROM matches WHERE ((user1_id = ? AND user2_id = ?) OR (user1_id = ? AND user2_id = ?)) AND status = 'active'");
         $stmt->execute([$user_id, $active_chat_id, $active_chat_id, $user_id]);
         $is_match = (bool)$stmt->fetchColumn();
         
-        // Check if previous accepted exists
         $stmt = db()->prepare("SELECT 1 FROM messages WHERE ((sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?)) AND status = 'accepted'");
         $stmt->execute([$user_id, $active_chat_id, $active_chat_id, $user_id]);
         $is_accepted = (bool)$stmt->fetchColumn();
         
         if (!$is_match && !$is_accepted) {
-            // Check startup status
             if ($startup_id) {
                 $stmt = db()->prepare("SELECT status, name FROM startups WHERE id = ?");
                 $stmt->execute([$startup_id]);
                 $s = $stmt->fetch();
                 if ($s && $s['status'] === 'private') {
                     $status = 'pending';
-                    
-                    // Notify receiver about the request
                     $stmt = db()->prepare("INSERT INTO notifications (user_id, content) VALUES (?, ?)");
                     $stmt->execute([$active_chat_id, "New message request from " . $user['full_name'] . " regarding " . $s['name'] . "."]);
                 }
@@ -199,7 +225,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['content']) && $active
             width: 40px; height: 40px; border-radius: 12px; background: var(--gradient-primary);
             display: flex; align-items: center; justify-content: center; font-weight: 700; color: #fff;
         }
-        .chat-header { padding: 15px 25px; border-bottom: 1px solid var(--border-color); display: flex; align-items: center; gap: 15px; }
+        .chat-header { padding: 15px 25px; border-bottom: 1px solid var(--border-color); display: flex; align-items: center; justify-content: space-between; }
         .chat-messages { flex: 1; overflow-y: auto; padding: 25px; display: flex; flex-direction: column; gap: 15px; }
         .msg-bubble {
             max-width: 70%; padding: 12px 18px; border-radius: 18px; font-size: 14px; line-height: 1.5;
@@ -219,6 +245,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['content']) && $active
             padding: 20px; background: rgba(255, 204, 0, 0.1); border-top: 1px solid rgba(255, 204, 0, 0.2);
             text-align: center;
         }
+
+        /* Action Menu */
+        .action-menu { position: relative; }
+        .action-menu-content {
+            display: none; position: absolute; right: 0; top: 100%;
+            background: var(--surface-color); border: 1px solid var(--border-color);
+            border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            z-index: 100; min-width: 150px;
+        }
+        .action-menu:hover .action-menu-content { display: block; }
+        .action-link {
+            display: block; padding: 10px 15px; color: var(--text-secondary);
+            text-decoration: none; font-size: 13px; transition: all 0.2s;
+            background: none; border: none; width: 100%; text-align: left; cursor: pointer;
+        }
+        .action-link:hover { background: rgba(255,255,255,0.05); color: #fff; }
+        .action-link.danger { color: #ff3b30; }
+        .action-link.danger:hover { background: rgba(255, 59, 48, 0.1); }
     </style>
 </head>
 <body>
@@ -253,7 +297,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['content']) && $active
                 <div style="padding: 10px 20px; font-size: 11px; text-transform: uppercase; color: var(--text-secondary); letter-spacing: 1px;">New Matches</div>
                 <?php foreach ($matches as $match): ?>
                     <?php 
-                    // Check if already has conversation
                     $hasConv = false;
                     foreach ($conversations as $c) { if ($c['other_user_id'] == $match['match_id']) $hasConv = true; }
                     if ($hasConv) continue;
@@ -274,7 +317,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['content']) && $active
             <?php else: ?>
                 <?php foreach ($conversations as $conv): ?>
                     <?php
-                    // Check if has pending from others
                     $stmt = db()->prepare("SELECT 1 FROM messages WHERE sender_id = ? AND receiver_id = ? AND status = 'pending'");
                     $stmt->execute([$conv['other_user_id'], $user_id]);
                     $isPending = (bool)$stmt->fetchColumn();
@@ -298,10 +340,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['content']) && $active
         <div class="chat-main">
             <?php if ($active_chat_user): ?>
                 <div class="chat-header">
-                    <div class="avatar-sm"><?= substr($active_chat_user['full_name'], 0, 1) ?></div>
-                    <div>
-                        <div style="font-weight: 700;"><?= htmlspecialchars($active_chat_user['full_name']) ?></div>
-                        <div style="font-size: 12px; color: var(--text-secondary);"><?= ucfirst($active_chat_user['role']) ?></div>
+                    <div style="display: flex; align-items: center; gap: 15px;">
+                        <div class="avatar-sm"><?= substr($active_chat_user['full_name'], 0, 1) ?></div>
+                        <div>
+                            <div style="font-weight: 700;"><?= htmlspecialchars($active_chat_user['full_name']) ?></div>
+                            <div style="font-size: 12px; color: var(--text-secondary);"><?= ucfirst($active_chat_user['role']) ?></div>
+                        </div>
+                    </div>
+                    <div class="action-menu">
+                        <button class="btn btn-secondary" style="padding: 5px 12px;"><i class="fas fa-ellipsis-v"></i></button>
+                        <div class="action-menu-content">
+                            <form method="POST" onsubmit="return confirm('Unmatch with this founder?')">
+                                <input type="hidden" name="other_user_id" value="<?= $active_chat_id ?>">
+                                <input type="hidden" name="action" value="unmatch">
+                                <button type="submit" class="action-link">Unmatch</button>
+                            </form>
+                            <form method="POST" onsubmit="return confirm('Block this user? They will not be able to see you or message you.')">
+                                <input type="hidden" name="other_user_id" value="<?= $active_chat_id ?>">
+                                <input type="hidden" name="action" value="block">
+                                <button type="submit" class="action-link danger">Block User</button>
+                            </form>
+                        </div>
                     </div>
                 </div>
                 <div class="chat-messages" id="chat-box">
@@ -309,9 +368,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['content']) && $active
                         <div style="text-align: center; color: var(--text-secondary); margin-top: 50px;">
                             <i class="fas fa-hand-sparkles" style="font-size: 40px; margin-bottom: 20px; opacity: 0.3;"></i>
                             <p>This is the start of your conversation with <?= htmlspecialchars(explode(' ', $active_chat_user['full_name'])[0]) ?>.</p>
-                            <?php if ($startup_id): ?>
-                                <p style="font-size: 12px;">Regarding their private startup. Your first message will be a request.</p>
-                            <?php endif; ?>
                         </div>
                     <?php else: ?>
                         <?php foreach ($chat_messages as $msg): ?>

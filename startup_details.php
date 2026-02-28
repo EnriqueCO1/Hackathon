@@ -23,6 +23,14 @@ if (!$startup) {
     exit;
 }
 
+// Check if blocked or blocker
+$stmt = db()->prepare("SELECT 1 FROM blocked_users WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)");
+$stmt->execute([$user_id, $startup['founder_id'], $startup['founder_id'], $user_id]);
+if ($stmt->fetchColumn()) {
+    header('Location: discover.php');
+    exit;
+}
+
 // Check if current user is following
 $stmt = db()->prepare("SELECT 1 FROM startup_followers WHERE startup_id = ? AND user_id = ?");
 $stmt->execute([$startup_id, $user_id]);
@@ -40,7 +48,7 @@ $success = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     $action = $_POST['action'];
 
-    // Follow/Unfollow Actions (Available to all logged in users except the founder of this startup)
+    // Follow/Unfollow Actions
     if ($action === 'follow' && $startup['founder_id'] != $user_id) {
         $stmt = db()->prepare("INSERT IGNORE INTO startup_followers (startup_id, user_id) VALUES (?, ?)");
         $stmt->execute([$startup_id, $user_id]);
@@ -56,37 +64,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     // Founder Actions
     if ($user['role'] === 'founder' && $startup['founder_id'] == $user_id) {
         $round_id = isset($_POST['round_id']) ? (int)$_POST['round_id'] : 0;
-
         if ($action === 'finish_round' && $activeRound && $activeRound['id'] == $round_id) {
             $stmt = db()->prepare("UPDATE funding_rounds SET status = 'Closed' WHERE id = ?");
             $stmt->execute([$round_id]);
             $success = "Funding round finished early. No new investments allowed.";
-            $activeRound = null; // Refresh for UI
+            $activeRound = null;
         } elseif ($action === 'cancel_round' && $activeRound && $activeRound['id'] == $round_id) {
             db()->beginTransaction();
             try {
-                // 1. Cancel round
                 $stmt = db()->prepare("UPDATE funding_rounds SET status = 'Cancelled' WHERE id = ?");
                 $stmt->execute([$round_id]);
-                
-                // 2. Refund all investors for this round
                 $stmt = db()->prepare("SELECT * FROM investments WHERE funding_round_id = ? AND status = 'approved'");
                 $stmt->execute([$round_id]);
                 $investmentsToRefund = $stmt->fetchAll();
-                
                 foreach ($investmentsToRefund as $inv) {
-                    // Mark investment as refunded
                     $upd = db()->prepare("UPDATE investments SET status = 'Refunded' WHERE id = ?");
                     $upd->execute([$inv['id']]);
-                    
-                    // Notify investor
                     $notif = db()->prepare("INSERT INTO notifications (user_id, content) VALUES (?, ?)");
                     $notif->execute([$inv['investor_id'], "The funding round for " . $startup['name'] . " has been cancelled. Your investment of £" . number_format($inv['amount']) . " has been refunded."]);
                 }
-                
                 db()->commit();
                 $success = "Funding round cancelled and investors refunded.";
-                $activeRound = null; // Refresh for UI
+                $activeRound = null;
             } catch (Exception $e) {
                 db()->rollBack();
                 $error = "Cancellation failed: " . $e->getMessage();
@@ -101,7 +100,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 $stmt = db()->prepare("INSERT INTO funding_rounds (startup_id, funding_goal, status) VALUES (?, ?, 'Active')");
                 $stmt->execute([$startup_id, $newTarget]);
                 $success = "New funding round launched!";
-                // Refresh active round
                 $stmt = db()->prepare("SELECT * FROM funding_rounds WHERE startup_id = ? AND status = 'Active' LIMIT 1");
                 $stmt->execute([$startup_id]);
                 $activeRound = $stmt->fetch();
@@ -109,17 +107,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         } elseif ($action === 'post_update') {
             $title = trim($_POST['update_title'] ?? '');
             $content = trim($_POST['update_content'] ?? '');
-
             if (empty($title) || empty($content)) {
                 $error = "Update title and content are required.";
             } else {
                 db()->beginTransaction();
                 try {
-                    // 1. Insert Update
                     $stmt = db()->prepare("INSERT INTO startup_updates (startup_id, founder_id, title, content) VALUES (?, ?, ?, ?)");
                     $stmt->execute([$startup_id, $user_id, $title, $content]);
-
-                    // 2. Identify All Unique Investors AND Followers for this startup
                     $stmt = db()->prepare(" 
                         SELECT DISTINCT u.id, u.email, u.full_name 
                         FROM users u
@@ -129,20 +123,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     ");
                     $stmt->execute([$startup_id, $startup_id]);
                     $peopleToNotify = $stmt->fetchAll();
-
-                    // 3. Notify them
                     foreach ($peopleToNotify as $targetUser) {
-                        // DB Notification
                         $notif = db()->prepare("INSERT INTO notifications (user_id, content) VALUES (?, ?)");
                         $notif->execute([$targetUser['id'], "New progress update from " . $startup['name'] . ": " . $title]);
-
-                        // Email Notification
                         $subject = "New Update: " . $startup['name'];
                         $emailHtml = "<h1>New Update: " . htmlspecialchars($title) . "</h1><p>Hi " . htmlspecialchars($targetUser['full_name']) . ", <strong>" . htmlspecialchars($startup['name']) . "</strong> has posted a new progress update:</p><hr><p>" . nl2br(htmlspecialchars($content)) . "</p>";
                         $emailText = "New Update: " . $title . "\n\nHi " . $targetUser['full_name'] . ", " . $startup['name'] . " has posted a new progress update: " . $content;
                         MailService::sendMail($targetUser['email'], $subject, $emailHtml, $emailText);
                     }
-
                     db()->commit();
                     $success = "Update posted and " . count($peopleToNotify) . " backers/followers notified.";
                 } catch (Exception $e) {
@@ -166,53 +154,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             } else {
                 db()->beginTransaction();
                 try {
-                    // Use funding_round_id for the investment
                     $stmt = db()->prepare("INSERT INTO investments (investor_id, startup_id, funding_round_id, amount, status) VALUES (?, ?, ?, ?, 'approved')");
                     $stmt->execute([$_SESSION['user_id'], $startup_id, $activeRound['id'], $amount]);
-                    
-                    // Update funding_raised in funding_rounds (the dedicated pot)
                     $stmt = db()->prepare("UPDATE funding_rounds SET funding_raised = funding_raised + ? WHERE id = ?");
                     $stmt->execute([$amount, $activeRound['id']]);
-                    
-                    // Update legacy field for backward compatibility in listing pages if needed
                     $stmt = db()->prepare("UPDATE startups SET funding_raised = funding_raised + ? WHERE id = ?");
                     $stmt->execute([$amount, $startup_id]);
-                    
                     $stmt = db()->prepare("INSERT INTO notifications (user_id, content) VALUES (?, ?)");
                     $stmt->execute([$startup['founder_id'], "New investment of £" . number_format($amount) . " in " . $startup['name'] . "!"]);
-                    
-                    // Check if goal reached for automated notification system
                     $stmt = db()->prepare("SELECT * FROM funding_rounds WHERE id = ?");
                     $stmt->execute([$activeRound['id']]);
                     $updatedRound = $stmt->fetch();
-                    
                     if ($updatedRound['funding_raised'] >= $updatedRound['funding_goal']) {
-                        // Update status to 'Closed'
                         $stmt = db()->prepare("UPDATE funding_rounds SET status = 'Closed' WHERE id = ?");
                         $stmt->execute([$updatedRound['id']]);
-
-                        // Notify Founder (DB)
                         $stmt = db()->prepare("INSERT INTO notifications (user_id, content) VALUES (?, ?)");
                         $stmt->execute([$startup['founder_id'], "Congratulations! The funding round for " . $startup['name'] . " has reached its goal of £" . number_format($updatedRound['funding_goal']) . "!"]);
-
-                        // Notify All Investors for this round (DB + Email)
                         $stmt = db()->prepare("SELECT DISTINCT u.id, u.email, u.full_name FROM investments i JOIN users u ON i.investor_id = u.id WHERE i.funding_round_id = ? AND i.status = 'approved'");
                         $stmt->execute([$updatedRound['id']]);
                         $investorsToNotify = $stmt->fetchAll();
-
                         foreach ($investorsToNotify as $invUser) {
-                            // DB Notification
                             $stmt = db()->prepare("INSERT INTO notifications (user_id, content) VALUES (?, ?)");
                             $stmt->execute([$invUser['id'], "Great news! The funding round for " . $startup['name'] . " that you invested in has reached its goal!"]);
-                            
-                            // Email Notification
                             $subject = "Funding Goal Reached for " . $startup['name'];
                             $html = "<h1>Goal Reached!</h1><p>Hi " . htmlspecialchars($invUser['full_name']) . ", the funding round for <strong>" . htmlspecialchars($startup['name']) . "</strong> has successfully reached its goal. Thank you for being a part of this journey!</p>";
                             $text = "Goal Reached! Hi " . $invUser['full_name'] . ", the funding round for " . $startup['name'] . " has successfully reached its goal. Thank you for being a part of this journey!";
                             MailService::sendMail($invUser['email'], $subject, $html, $text);
                         }
-                        
-                        // Email Founder
                         $stmt = db()->prepare("SELECT email, full_name FROM users WHERE id = ?");
                         $stmt->execute([$startup['founder_id']]);
                         $founderUser = $stmt->fetch();
@@ -223,10 +191,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                             MailService::sendMail($founderUser['email'], $subject, $html, $text);
                         }
                     }
-                    
                     db()->commit();
                     $success = "Investment successful! You've backed the current round.";
-                    // Refresh active round data
                     $stmt = db()->prepare("SELECT * FROM funding_rounds WHERE id = ?");
                     $stmt->execute([$activeRound['id']]);
                     $activeRound = $stmt->fetch();
@@ -314,7 +280,6 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
                 <p style="font-size: 18px; line-height: 1.6; color: var(--text-secondary); white-space: pre-wrap;"><?= htmlspecialchars($startup['description']) ?></p>
             </section>
 
-            <!-- Public Updates Section -->
             <section class="card" style="margin-bottom: 40px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
                     <h2 style="margin: 0;">Public Updates</h2>
@@ -322,7 +287,6 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
                         <button class="btn btn-outline" onclick="document.getElementById('postUpdateForm').style.display='block'">Post Update</button>
                     <?php endif; ?>
                 </div>
-
                 <?php if ($user['role'] === 'founder' && $startup['founder_id'] == $user_id): ?>
                     <div id="postUpdateForm" style="display: none; background: rgba(255,255,255,0.02); padding: 25px; border-radius: 15px; margin-bottom: 30px; border: 1px solid var(--border-color);">
                         <h4 style="margin-top: 0;">New Progress Report</h4>
@@ -341,13 +305,11 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
                         </form>
                     </div>
                 <?php endif; ?>
-
                 <?php
                 $stmt = db()->prepare("SELECT * FROM startup_updates WHERE startup_id = ? ORDER BY created_at DESC");
                 $stmt->execute([$startup_id]);
                 $updates = $stmt->fetchAll();
                 ?>
-
                 <?php if (empty($updates)): ?>
                     <p style="color: var(--text-secondary); font-style: italic;">No updates have been posted yet.</p>
                 <?php else: ?>
@@ -367,9 +329,7 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
                 <section class="card" style="border-left: 5px solid var(--accent-blue);">
                     <h3 style="margin-top: 0;">Active Funding Round</h3>
                     <div style="margin: 20px 0;">
-                        <?php 
-                        $percent = ($activeRound['funding_goal'] > 0) ? min(100, ($activeRound['funding_raised'] / $activeRound['funding_goal']) * 100) : 0;
-                        ?>
+                        <?php $percent = ($activeRound['funding_goal'] > 0) ? min(100, ($activeRound['funding_raised'] / $activeRound['funding_goal']) * 100) : 0; ?>
                         <div style="width: 100%; height: 10px; background: var(--border-color); border-radius: 5px; overflow: hidden;">
                             <div style="width: <?= $percent ?>%; height: 100%; background: var(--gradient-primary);"></div>
                         </div>
@@ -378,7 +338,6 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
                         <span style="font-size: 24px;">£<?= number_format($activeRound['funding_raised']) ?> raised</span>
                         <span style="color: var(--text-secondary);">Target: £<?= number_format($activeRound['funding_goal']) ?></span>
                     </div>
-
                     <?php if ($user['role'] === 'founder' && $startup['founder_id'] == $user_id): ?>
                         <div style="display: flex; gap: 10px; margin-top: 20px;">
                             <form method="POST" onsubmit="return confirm('Finish this round early? No more investments will be accepted.');">
@@ -400,7 +359,6 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
                                 <input type="number" name="amount" min="50" step="10" value="100" class="form-control" style="flex: 1; background: var(--surface-color); color: #fff; border: 1px solid var(--border-color);">
                                 <button type="submit" class="btn btn-primary">Back this Venture</button>
                             </div>
-                            <p style="margin-top: 10px; font-size: 14px; color: var(--text-secondary);">Minimum investment is £50. Your support helps students grow.</p>
                         </form>
                     <?php endif; ?>
                 </section>
@@ -408,18 +366,15 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
                 <section class="card" style="background: rgba(255,255,255,0.02); text-align: center; padding: 40px; border: 1px dashed var(--border-color);">
                     <div style="font-size: 48px; color: var(--text-secondary); margin-bottom: 20px;"><i class="fas fa-lock"></i></div>
                     <h3>No Active Funding Round</h3>
-                    <p style="color: var(--text-secondary);">This startup is not currently raising funds, or the previous round has closed.</p>
-                    
                     <?php if ($user['role'] === 'founder' && $startup['founder_id'] == $user_id): ?>
                         <button class="btn btn-primary" style="margin-top: 20px;" onclick="document.getElementById('newRoundForm').style.display='block'">Launch New Funding Round</button>
-                        
                         <div id="newRoundForm" style="display: none; margin-top: 30px; text-align: left; background: var(--surface-color); padding: 25px; border-radius: 15px; border: 1px solid var(--border-color);">
                             <h4>Round Details</h4>
                             <form method="POST">
                                 <input type="hidden" name="action" value="start_new_round">
                                 <div class="form-group" style="margin-bottom: 20px;">
                                     <label>New Funding Target (£)</label>
-                                    <input type="number" name="new_target" min="50" step="50" class="form-control" placeholder="e.g. 5000" required style="background: var(--bg-color); color: #fff; border: 1px solid var(--border-color);">
+                                    <input type="number" name="new_target" min="50" step="50" class="form-control" required style="background: var(--bg-color); color: #fff; border: 1px solid var(--border-color);">
                                 </div>
                                 <button type="submit" class="btn btn-primary">Start Round</button>
                                 <button type="button" class="btn btn-secondary" onclick="document.getElementById('newRoundForm').style.display='none'">Cancel</button>
@@ -475,14 +430,10 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
                         </div>
                         <div>
                             <div style="font-weight: 600;"><?= htmlspecialchars($founder['full_name']) ?></div>
-                            <div style="font-size: 13px; color: var(--text-secondary);">
-                                <?= htmlspecialchars($founder['university']) ?>
-                            </div>
+                            <div style="font-size: 13px; color: var(--text-secondary);"><?= htmlspecialchars($founder['university']) ?></div>
                         </div>
                     </div>
                     <a href="messages.php?chat_with=<?= $founder['id'] ?>&startup_id=<?= $startup_id ?>" class="btn btn-outline" style="width: 100%; text-align: center; display: block; border-radius: 12px; border: 1px solid var(--border-color);">Send Message</a>
-                <?php else: ?>
-                    <div style="color: var(--text-secondary); font-style: italic;">Founder account deleted. Venture is community-managed.</div>
                 <?php endif; ?>
             </section>
         </div>
@@ -490,26 +441,9 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
 </main>
 
 <style>
-    header {
-        background: rgba(10, 10, 15, 0.8);
-        backdrop-filter: blur(20px);
-        border-bottom: 1px solid var(--border-color);
-        padding: 15px 0;
-        position: sticky;
-        top: 0;
-        z-index: 1000;
-    }
-    .nav-links a {
-        color: var(--text-secondary);
-        text-decoration: none;
-        margin: 0 15px;
-        font-size: 14px;
-        font-weight: 500;
-        transition: color 0.2s;
-    }
-    .nav-links a:hover {
-        color: #fff;
-    }
+    header { background: rgba(10, 10, 15, 0.8); backdrop-filter: blur(20px); border-bottom: 1px solid var(--border-color); padding: 15px 0; position: sticky; top: 0; z-index: 1000; }
+    .nav-links a { color: var(--text-secondary); text-decoration: none; margin: 0 15px; font-size: 14px; font-weight: 500; transition: color 0.2s; }
+    .nav-links a:hover { color: #fff; }
 </style>
 
 </body>

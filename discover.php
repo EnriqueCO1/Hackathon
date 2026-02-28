@@ -20,39 +20,55 @@ if (!$user) {
 
 $user_role = $user['role'];
 
+// Blocked users filter
+$stmt = db()->prepare("SELECT blocked_id FROM blocked_users WHERE blocker_id = ?");
+$stmt->execute([$current_user_id]);
+$blocked_ids = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+$stmt = db()->prepare("SELECT blocker_id FROM blocked_users WHERE blocked_id = ?");
+$stmt->execute([$current_user_id]);
+$blocked_by_ids = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+$all_blocked = array_unique(array_merge($blocked_ids, $blocked_by_ids));
+$placeholders = empty($all_blocked) ? "0" : implode(',', array_fill(0, count($all_blocked), '?'));
+
 // Leaderboard: Most Followed This Week
-$stmt = db()->prepare("
+$sql = "
     SELECT s.id, s.name, s.description, u.full_name as founder_name, COUNT(sf.id) as followers_count
     FROM startups s
     JOIN users u ON s.founder_id = u.id
     JOIN startup_followers sf ON s.id = sf.startup_id
     WHERE sf.created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)
+    AND u.id NOT IN ($placeholders)
     GROUP BY s.id
     ORDER BY followers_count DESC
     LIMIT 10
-");
-$stmt->execute();
+";
+$stmt = db()->prepare($sql);
+$stmt->execute($all_blocked ?: []);
 $mostFollowed = $stmt->fetchAll();
 
 // Leaderboard: Most Funded This Week
-$stmt = db()->prepare("
+$sql = "
     SELECT s.id, s.name, s.description, u.full_name as founder_name, SUM(i.amount) as funded_amount
     FROM startups s
     JOIN users u ON s.founder_id = u.id
     JOIN investments i ON s.id = i.startup_id
     WHERE i.status = 'approved' AND i.created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)
+    AND u.id NOT IN ($placeholders)
     GROUP BY s.id
     ORDER BY funded_amount DESC
     LIMIT 10
-");
-$stmt->execute();
+";
+$stmt = db()->prepare($sql);
+$stmt->execute($all_blocked ?: []);
 $mostFunded = $stmt->fetchAll();
 
 // Search logic
 $q = $_GET['q'] ?? '';
 $browseStartups = [];
-$where = "s.status = 'public'";
-$params = [];
+$where = "s.status = 'public' AND u.id NOT IN ($placeholders)";
+$params = $all_blocked ?: [];
 if ($q) {
     $where .= " AND (s.name LIKE ? OR s.description LIKE ? OR u.full_name LIKE ?)";
     $params[] = "%$q%";
@@ -85,10 +101,8 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
         .hub-header { padding: 60px 0 40px; text-align: center; }
         .hub-header h1 { font-size: 48px; font-weight: 800; background: var(--gradient-primary); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 12px; }
         .hub-header p { color: var(--text-secondary); font-size: 18px; }
-
         .leaderboard-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-bottom: 60px; }
         @media (max-width: 900px) { .leaderboard-grid { grid-template-columns: 1fr; } }
-
         .lb-card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 24px; padding: 30px; backdrop-filter: blur(20px); }
         .lb-title { display: flex; align-items: center; gap: 12px; margin-bottom: 25px; font-size: 20px; font-weight: 700; }
         .lb-item { display: flex; align-items: center; gap: 15px; padding: 15px; background: rgba(255,255,255,0.03); border-radius: 16px; margin-bottom: 12px; transition: all 0.3s; text-decoration: none; color: inherit; }
@@ -97,7 +111,6 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
         .rank-1 { background: gold; color: #000; }
         .rank-2 { background: silver; color: #000; }
         .rank-3 { background: #cd7f32; color: #000; }
-
         .startup-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 25px; }
         .startup-card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 24px; padding: 30px; transition: all 0.3s; }
         .startup-card:hover { transform: translateY(-5px); border-color: var(--accent-blue); }
