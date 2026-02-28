@@ -28,7 +28,7 @@ $stmt->execute();
 $trendingIds = $stmt->fetchAll(PDO::FETCH_COLUMN);
 
 $stmt = db()->prepare("
-    SELECT s.*, fr.funding_goal as active_goal, fr.funding_raised as active_raised, fr.status as round_status 
+    SELECT s.*, fr.id as round_id, fr.funding_goal as active_goal, fr.funding_raised as active_raised, fr.status as round_status 
     FROM startups s 
     LEFT JOIN funding_rounds fr ON s.id = fr.startup_id AND fr.status = 'Active'
     WHERE s.founder_id = ? 
@@ -71,6 +71,36 @@ $myStartups = $stmt->fetchAll();
             0% { transform: scale(1); }
             50% { transform: scale(1.05); }
             100% { transform: scale(1); }
+        }
+        .btn-status {
+            padding: 8px 12px;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            border-radius: 8px;
+            border: 1px solid transparent;
+            cursor: pointer;
+            transition: all 0.2s;
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            background: transparent;
+        }
+        .btn-cancel {
+            border-color: rgba(255, 59, 48, 0.3);
+            color: #ff3b30;
+        }
+        .btn-cancel:hover {
+            background: rgba(255, 59, 48, 0.1);
+        }
+        .btn-finish {
+            border-color: rgba(48, 209, 88, 0.3);
+            color: #30d158;
+        }
+        .btn-finish:hover {
+            background: rgba(48, 209, 88, 0.1);
         }
     </style>
 </head>
@@ -115,6 +145,12 @@ $myStartups = $stmt->fetchAll();
         <a href="create_startup.php" class="btn btn-primary">List New Startup</a>
     </div>
 
+    <?php if (isset($_GET['success'])): ?>
+        <div style="background: rgba(48, 209, 88, 0.1); border: 1px solid rgba(48, 209, 88, 0.3); color: #30d158; padding: 15px; border-radius: 12px; margin-bottom: 25px; font-size: 14px; text-align: center;">
+            Round status updated successfully!
+        </div>
+    <?php endif; ?>
+
     <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 25px;">
         <?php if (empty($myStartups)): ?>
             <div class="card" style="grid-column: 1 / -1; text-align: center; padding: 60px 20px;">
@@ -153,9 +189,28 @@ $myStartups = $stmt->fetchAll();
                             <span>£<?= number_format($raised) ?> Raised</span>
                             <span style="color: var(--text-secondary);"><?= $progress ?>%</span>
                         </div>
-                        <div style="width: 100%; height: 6px; background: var(--border-color); border-radius: 3px; overflow: hidden; margin-bottom: 25px;">
+                        <div style="width: 100%; height: 6px; background: var(--border-color); border-radius: 3px; overflow: hidden; margin-bottom: 15px;">
                             <div style="width: <?= min(100, $progress) ?>%; height: 100%; background: var(--gradient-primary);"></div>
                         </div>
+
+                        <!-- Management Buttons -->
+                        <div style="display: flex; gap: 10px; margin-bottom: 25px;">
+                            <form action="update_round_status.php" method="POST" style="flex: 1;" onsubmit="return confirm('Are you sure you want to finish this round early?');">
+                                <input type="hidden" name="round_id" value="<?= $startup['round_id'] ?>">
+                                <input type="hidden" name="status" value="Closed">
+                                <button type="submit" class="btn-status btn-finish">
+                                    <i class="fas fa-check-circle"></i> Finish
+                                </button>
+                            </form>
+                            <form action="update_round_status.php" method="POST" style="flex: 1;" onsubmit="return confirm('Are you sure you want to cancel this round?');">
+                                <input type="hidden" name="round_id" value="<?= $startup['round_id'] ?>">
+                                <input type="hidden" name="status" value="Cancelled">
+                                <button type="submit" class="btn-status btn-cancel">
+                                    <i class="fas fa-times-circle"></i> Cancel
+                                </button>
+                            </form>
+                        </div>
+
                     <?php else: ?>
                         <div style="margin-bottom: 25px; padding: 15px; background: rgba(255,255,255,0.02); border-radius: 12px; border: 1px dashed var(--border-color); text-align: center;">
                             <a href="start_funding_round.php?id=<?= $startup['id'] ?>" style="color: var(--accent-blue); text-decoration: none; font-size: 13px; font-weight: 700;">

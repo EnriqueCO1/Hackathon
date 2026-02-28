@@ -40,7 +40,7 @@ if (!$isFounder && $startup['status'] === 'private' && !$isInvestor) {
     die("You do not have permission to view this profile.");
 }
 
-// Fetch funding history if investor
+// Fetch funding history
 $canSeeHistory = $isFounder || $isInvestor;
 $fundingHistory = [];
 if ($canSeeHistory) {
@@ -55,6 +55,19 @@ if ($canSeeHistory) {
     $fundingHistory = $stmt->fetchAll();
 }
 
+// Fetch approved investments for dividends calculation (Founder only)
+$approvedInvestments = [];
+if ($isFounder) {
+    $stmt = db()->prepare("
+        SELECT i.*, u.full_name as investor_name 
+        FROM investments i 
+        JOIN users u ON i.investor_id = u.id 
+        WHERE i.startup_id = ? AND i.status = 'approved'
+    ");
+    $stmt->execute([$startupId]);
+    $approvedInvestments = $stmt->fetchAll();
+}
+
 // Fetch founders
 $stmt = db()->prepare("SELECT id, full_name as name FROM users WHERE id = ?");
 $stmt->execute([$startup['founder_id']]);
@@ -66,6 +79,33 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
 $goal = $startup['active_goal'] ?: 0;
 $raised = $startup['active_raised'] ?: 0;
 $progress = ($goal > 0) ? round(($raised / $goal) * 100) : 0;
+
+/**
+ * Helper to calculate time left for next dividend
+ */
+function getNextDividendInfo($createdAt) {
+    $created = new DateTime($createdAt);
+    $day = $created->format('d');
+    
+    $now = new DateTime();
+    $thisMonth = new DateTime($now->format('Y-m-') . $day);
+    
+    // If today is past the day, next is next month
+    if ($thisMonth <= $now) {
+        $next = clone $thisMonth;
+        $next->modify('+1 month');
+    } else {
+        $next = $thisMonth;
+    }
+    
+    $interval = $now->diff($next);
+    $days = $interval->days;
+    
+    return [
+        'date' => $next->format('M d, Y'),
+        'days_left' => $days
+    ];
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -155,6 +195,44 @@ $progress = ($goal > 0) ? round(($raised / $goal) * 100) : 0;
             box-shadow: 0 0 15px rgba(0, 242, 255, 0.3);
             border-radius: 100px;
         }
+        .dividend-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            background: rgba(255,255,255,0.02);
+            border-radius: 16px;
+            border: 1px solid var(--border-color);
+            margin-bottom: 10px;
+        }
+        .btn-status-small {
+            padding: 10px 15px;
+            font-size: 12px;
+            font-weight: 700;
+            border-radius: 10px;
+            border: 1px solid transparent;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: transparent;
+            text-decoration: none;
+        }
+        .btn-cancel-small {
+            border-color: rgba(255, 59, 48, 0.3);
+            color: #ff3b30;
+        }
+        .btn-cancel-small:hover {
+            background: rgba(255, 59, 48, 0.1);
+        }
+        .btn-finish-small {
+            border-color: rgba(48, 209, 88, 0.3);
+            color: #30d158;
+        }
+        .btn-finish-small:hover {
+            background: rgba(48, 209, 88, 0.1);
+        }
     </style>
 </head>
 <body style="background: #000; color: #fff;">
@@ -191,6 +269,12 @@ $progress = ($goal > 0) ? round(($raised / $goal) * 100) : 0;
 <div class="container" style="padding: 60px 20px;">
     <div style="max-width: 900px; margin: 0 auto;">
         
+        <?php if (isset($_GET['success'])): ?>
+            <div style="background: rgba(48, 209, 88, 0.1); border: 1px solid rgba(48, 209, 88, 0.3); color: #30d158; padding: 15px; border-radius: 12px; margin-bottom: 25px; font-size: 14px; text-align: center;">
+                Round status updated successfully!
+            </div>
+        <?php endif; ?>
+
         <!-- Header Section -->
         <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 50px;">
             <div>
@@ -246,6 +330,53 @@ $progress = ($goal > 0) ? round(($raised / $goal) * 100) : 0;
                     <div style="font-size: 20px;">£<?= number_format($goal) ?></div>
                 </div>
             </div>
+
+            <?php if ($isFounder): ?>
+                <div style="display: flex; gap: 15px; margin-top: 30px; border-top: 1px solid var(--border-color); padding-top: 25px;">
+                    <form action="update_round_status.php" method="POST" style="margin: 0;" onsubmit="return confirm('Finish this round early?');">
+                        <input type="hidden" name="round_id" value="<?= $startup['round_id'] ?>">
+                        <input type="hidden" name="status" value="Closed">
+                        <button type="submit" class="btn-status-small btn-finish-small">
+                            <i class="fas fa-check-circle"></i> Finish Round Early
+                        </button>
+                    </form>
+                    <form action="update_round_status.php" method="POST" style="margin: 0;" onsubmit="return confirm('Cancel this funding round?');">
+                        <input type="hidden" name="round_id" value="<?= $startup['round_id'] ?>">
+                        <input type="hidden" name="status" value="Cancelled">
+                        <button type="submit" class="btn-status-small btn-cancel-small">
+                            <i class="fas fa-times-circle"></i> Cancel Round
+                        </button>
+                    </form>
+                </div>
+            <?php endif; ?>
+        </section>
+        <?php endif; ?>
+
+        <?php if ($isFounder && !empty($approvedInvestments)): ?>
+        <!-- Dividend Management (Founder Only) -->
+        <section class="card" style="margin-bottom: 40px; border-color: rgba(48, 209, 88, 0.3);">
+            <h2 class="section-title"><i class="fas fa-hand-holding-usd" style="color: #30d158;"></i> Monthly Dividends Due</h2>
+            <div style="margin-bottom: 20px;">
+                <p style="color: var(--text-secondary); font-size: 14px;">Track upcoming monthly payments to your investors based on your <strong><?= number_format($startup['founder_return_rate'] ?? 0, 1) ?>%</strong> offered return.</p>
+            </div>
+            
+            <?php foreach ($approvedInvestments as $inv): 
+                $monthlyYield = ($inv['amount'] * ($startup['founder_return_rate'] ?? 0) / 100) / 12;
+                $nextPay = getNextDividendInfo($inv['created_at']);
+            ?>
+                <div class="dividend-item">
+                    <div>
+                        <div style="font-weight: 700; font-size: 15px;"><?= htmlspecialchars($inv['investor_name']) ?></div>
+                        <div style="font-size: 12px; color: var(--text-secondary);">Invested £<?= number_format($inv['amount']) ?></div>
+                    </div>
+                    <div style="text-align: right;">
+                        <div style="font-size: 18px; font-weight: 900; color: #fff;">£<?= number_format($monthlyYield, 2) ?></div>
+                        <div style="font-size: 11px; color: <?= $nextPay['days_left'] < 7 ? '#ff3b30' : '#30d158' ?>; font-weight: 700;">
+                            <i class="far fa-clock"></i> <?= $nextPay['days_left'] ?> days left
+                        </div>
+                    </div>
+                </div>
+            <?php endforeach; ?>
         </section>
         <?php endif; ?>
 
