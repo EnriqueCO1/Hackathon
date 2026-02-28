@@ -75,7 +75,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         $title = $_POST['update_title'] ?? '';
         $content = $_POST['update_content'] ?? '';
         if ($title && $content) {
-            // FIX: Added founder_id to the query to avoid 500 error
             $stmt = db()->prepare("INSERT INTO startup_updates (startup_id, founder_id, title, content) VALUES (?, ?, ?, ?)");
             $stmt->execute([$startup_id, $user_id, $title, $content]);
             
@@ -99,21 +98,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     } elseif ($_POST['action'] === 'cancel_round' && $user['role'] === 'founder' && $startup['founder_id'] == $user_id) {
         db()->beginTransaction();
         try {
-            // Find active round
             $stmt = db()->prepare("SELECT id FROM funding_rounds WHERE startup_id = ? AND status = 'Active'");
             $stmt->execute([$startup_id]);
             $round = $stmt->fetch();
             
             if ($round) {
-                // Cancel round
                 $stmt = db()->prepare("UPDATE funding_rounds SET status = 'Cancelled' WHERE id = ?");
                 $stmt->execute([$round['id']]);
                 
-                // Refund all investments in this round
                 $stmt = db()->prepare("UPDATE investments SET status = 'Refunded' WHERE funding_round_id = ?");
                 $stmt->execute([$round['id']]);
                 
-                // Deduct from startup total raised
                 $stmt = db()->prepare("SELECT SUM(amount) as total FROM investments WHERE funding_round_id = ? AND status = 'Refunded'");
                 $stmt->execute([$round['id']]);
                 $totalRefunded = $stmt->fetch()['total'] ?? 0;
@@ -124,7 +119,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 db()->commit();
                 $success = "Funding round cancelled and all investments marked for refund.";
                 
-                // Refresh data
                 $stmt = db()->prepare("SELECT * FROM startups WHERE id = ?");
                 $stmt->execute([$startup_id]);
                 $startup = $stmt->fetch();
@@ -143,10 +137,8 @@ $stmt = db()->prepare("SELECT * FROM funding_rounds WHERE startup_id = ? AND sta
 $stmt->execute([$startup_id]);
 $activeRound = $stmt->fetch();
 
-// Permission check for Funding History: Founders see their own, Investors see all.
 $canSeeHistory = ($user['role'] === 'investor' || ($user['role'] === 'founder' && $startup['founder_id'] == $user_id));
 
-// Fetch Funding History
 $fundingHistory = [];
 if ($canSeeHistory) {
     $stmt = db()->prepare("
@@ -224,6 +216,7 @@ if ($canSeeHistory) {
                 <div style="flex: 1;">
                     <h1 style="margin: 0; font-size: 36px;"><?= htmlspecialchars($startup['name']) ?></h1>
                     <div style="color: var(--text-secondary); display: flex; align-items: center; gap: 10px;">
+                        <span><i class="fas fa-industry"></i> <?= htmlspecialchars($startup['industry'] ?? 'General') ?></span>
                         <span><i class="fas fa-calendar-alt"></i> Founded <?= date('M Y', strtotime($startup['created_at'])) ?></span>
                         <span class="badge" style="background: var(--accent-blue); color: #000; padding: 4px 10px; border-radius: 50px; font-size: 11px; font-weight: 700; text-transform: uppercase;"><?= ucfirst($startup['status']) ?></span>
                     </div>
@@ -244,6 +237,34 @@ if ($canSeeHistory) {
             <section class="card" style="margin-bottom: 40px;">
                 <h2 style="margin-top: 0; margin-bottom: 20px;">About the Venture</h2>
                 <p style="font-size: 18px; line-height: 1.6; color: var(--text-secondary); white-space: pre-wrap;"><?= htmlspecialchars($startup['description']) ?></p>
+            </section>
+
+            <?php if ($startup['equity_structure']): ?>
+                <section class="card" style="margin-bottom: 40px;">
+                    <h2 style="margin-top: 0; margin-bottom: 20px;"><i class="fas fa-chart-pie" style="color: var(--accent-blue);"></i> Equity Structure</h2>
+                    <p style="font-size: 16px; line-height: 1.6; color: var(--text-secondary); white-space: pre-wrap;"><?= htmlspecialchars($startup['equity_structure']) ?></p>
+                </section>
+            <?php endif; ?>
+
+            <!-- Return Rates Comparison -->
+            <section class="card" style="margin-bottom: 40px; background: rgba(0, 242, 255, 0.03); border: 1px solid var(--accent-blue);">
+                <h2 style="margin-top: 0; margin-bottom: 25px; display: flex; align-items: center; gap: 12px;">
+                    <i class="fas fa-percentage" style="color: var(--accent-blue);"></i> Expected Investor Returns
+                </h2>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                    <div style="padding: 20px; background: rgba(0,0,0,0.2); border-radius: 16px; border: 1px solid var(--border-color); text-align: center;">
+                        <div style="font-size: 12px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px;">Platform Recommendation</div>
+                        <div style="font-size: 32px; font-weight: 900; color: var(--accent-blue);"><?= number_format($startup['recommended_return_rate'] ?? 5.0, 1) ?>%</div>
+                        <div style="font-size: 11px; color: var(--text-secondary); margin-top: 5px;">Based on financial analysis & industry benchmarks</div>
+                    </div>
+                    <div style="padding: 20px; background: rgba(0,0,0,0.2); border-radius: 16px; border: 1px solid var(--border-color); text-align: center;">
+                        <div style="font-size: 12px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px;">Founder's Proposal</div>
+                        <div style="font-size: 32px; font-weight: 900; color: #fff;">
+                            <?= $startup['founder_return_rate'] !== null ? number_format($startup['founder_return_rate'], 1) . '%' : 'N/A' ?>
+                        </div>
+                        <div style="font-size: 11px; color: var(--text-secondary); margin-top: 5px;">Target annual dividend yield set by founder</div>
+                    </div>
+                </div>
             </section>
 
             <!-- Funding History Section -->
@@ -359,7 +380,7 @@ if ($canSeeHistory) {
                     <div style="font-size: 13px; color: var(--text-secondary);">Total Raised All-Time</div>
                 </div>
                 <div style="height: 1px; background: var(--border-color); margin: 20px 0;"></div>
-                <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
                     <div>
                         <div style="font-weight: 700;"><?= count($fundingHistory) ?></div>
                         <div style="font-size: 11px; color: var(--text-secondary);">Investments</div>
@@ -373,6 +394,12 @@ if ($canSeeHistory) {
                         <div style="font-size: 11px; color: var(--text-secondary);">Stage</div>
                     </div>
                 </div>
+
+                <?php if ($startup['financial_doc_path']): ?>
+                    <a href="<?= htmlspecialchars($startup['financial_doc_path']) ?>" target="_blank" class="btn btn-secondary" style="width: 100%; padding: 12px; font-size: 14px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 10px;">
+                        <i class="fas fa-file-invoice-dollar"></i> View Financial Docs
+                    </a>
+                <?php endif; ?>
             </section>
 
             <?php if ($activeRound): ?>
@@ -434,11 +461,11 @@ if ($canSeeHistory) {
                 ?>
                 <div style="display: flex; align-items: center; gap: 15px; margin-top: 20px;">
                     <div style="width: 50px; height: 50px; background: var(--surface-color); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 800; color: #fff; border: 2px solid var(--accent-blue);">
-                        <?= substr($founder['full_name'], 0, 1) ?>
+                        <?= substr($founder['full_name'] ?? 'U', 0, 1) ?>
                     </div>
                     <div>
                         <div style="font-weight: 700;"><?= htmlspecialchars($founder['full_name'] ?? 'Founder') ?></div>
-                        <div style="font-size: 13px; color: var(--text-secondary);"><?= htmlspecialchars($founder['university'] ?? 'Founder') ?></div>
+                        <div style="font-size: 13px; color: var(--text-secondary);"><?= htmlspecialchars($founder['university'] ?? 'University') ?></div>
                     </div>
                 </div>
                 <a href="messages.php?chat_with=<?= $founder['id'] ?>" class="btn btn-secondary" style="width: 100%; margin-top: 20px; padding: 12px; border-radius: 12px;">Send Message</a>
