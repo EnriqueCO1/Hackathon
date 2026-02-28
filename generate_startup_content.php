@@ -87,7 +87,7 @@ function simulate_funding_progress() {
                 continue;
             }
             
-            $status = (rand(0, 10) > 2) ? 'approved' : 'pending'; // 80% chance of being approved
+            $status = 'approved'; // 80% chance of being approved
             
             $stmt = $db->prepare("INSERT INTO investments (investor_id, startup_id, funding_round_id, amount, status, created_at) 
                                  VALUES (:iid, :sid, :frid, :amount, :status, :created)");

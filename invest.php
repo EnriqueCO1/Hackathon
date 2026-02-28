@@ -47,7 +47,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Actually let's look at the database schema for investments
             $equity_pct = 0.00; // Mock logic for equity
 
-            $stmt = db()->prepare("INSERT INTO investments (startup_id, investor_id, funding_round_id, amount, equity_pct, status) VALUES (?, ?, ?, ?, ?, 'pending')");
+            $stmt = db()->prepare("INSERT INTO investments (startup_id, investor_id, funding_round_id, amount, equity_pct, status) VALUES (?, ?, ?, ?, ?, 'approved')");
             $stmt->execute([$startupId, $investor_id, $startup['round_id'], $amount, $equity_pct]);
 
             // 2. Update funding_rounds raised amount
@@ -59,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->execute([$amount, $startupId]);
 
             db()->commit();
-            $success = "Investment of £" . number_format($amount) . " submitted successfully! The founder will be notified.";
+            $success = "Investment of £" . number_format($amount) . " confirmed successfully!";
             header("refresh:3;url=portfolio.php");
         } catch (Exception $e) {
             db()->rollBack();
