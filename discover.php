@@ -73,21 +73,19 @@ $browseStartups = $stmt->fetchAll();
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         .hub-header { padding: 60px 0 40px; text-align: center; }
-        .hub-header h1 { font-size: 56px; font-weight: 900; margin-bottom: 12px; background: var(--gradient-primary); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .hub-header h1 { font-size: 56px; font-weight: 900; margin-bottom: 12px; color: var(--text-primary); }
         .hub-header p { color: var(--text-secondary); font-size: 20px; }
         .leaderboard-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-bottom: 60px; }
         @media (max-width: 900px) { .leaderboard-grid { grid-template-columns: 1fr; } }
-        .lb-card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 24px; padding: 30px; backdrop-filter: blur(20px); }
-        .lb-title { display: flex; align-items: center; gap: 12px; margin-bottom: 25px; font-size: 20px; font-weight: 700; }
-        .lb-item { display: flex; align-items: center; gap: 15px; padding: 15px; background: rgba(255,255,255,0.03); border-radius: 16px; margin-bottom: 12px; transition: all 0.3s; text-decoration: none; color: inherit; }
-        .lb-item:hover { background: rgba(255,255,255,0.06); transform: translateX(8px); border-color: var(--accent-blue); }
-        .lb-rank { width: 32px; height: 32px; background: var(--surface-color); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--accent-blue); font-size: 14px; }
-        .rank-1 { background: gold; color: #000; }
-        .rank-2 { background: silver; color: #000; }
-        .rank-3 { background: #cd7f32; color: #000; }
+        .lb-card { background: var(--surface-color); border: 1px solid var(--border-color); border-radius: 16px; padding: 30px; }
+        .lb-title { display: flex; align-items: center; gap: 12px; margin-bottom: 25px; font-size: 20px; font-weight: 800; color: var(--text-primary); }
+        .lb-item { display: flex; align-items: center; gap: 15px; padding: 15px; background: var(--elevated-color); border-radius: 12px; border: 1px solid var(--border-color); margin-bottom: 12px; transition: all 0.3s; text-decoration: none; color: inherit; }
+        .lb-item:hover { transform: translateX(8px); border-color: var(--accent-primary); }
+        .lb-rank { width: 32px; height: 32px; background: var(--bg-color); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 800; color: var(--accent-primary); font-size: 14px; border: 1px solid var(--border-color); }
+        .rank-1 { background: var(--warning-color); color: #000; border-color: var(--warning-color); }
+        .rank-2 { background: var(--text-secondary); color: #000; border-color: var(--text-secondary); }
+        .rank-3 { background: #cd7f32; color: #000; border-color: #cd7f32; }
         .startup-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 25px; }
-        .startup-card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 24px; padding: 30px; transition: all 0.3s; }
-        .startup-card:hover { transform: translateY(-5px); border-color: var(--accent-blue); }
     </style>
 </head>
 <body>
@@ -108,92 +106,87 @@ $browseStartups = $stmt->fetchAll();
             <a href="notifications.php" style="color: var(--text-secondary); position: relative; font-size: 18px;">
                 <i class="fas fa-bell"></i>
             </a>
-            <div style="display: flex; align-items: center; gap: 10px; padding: 5px 12px; background: rgba(255,255,255,0.05); border-radius: 50px; border: 1px solid var(--border-color);">
-                <div style="width: 24px; height: 24px; background: var(--gradient-primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #fff; font-weight: 800;">
+            <div style="display: flex; align-items: center; gap: 10px; padding: 6px 14px; background: var(--surface-color); border-radius: 50px; border: 1px solid var(--border-color);">
+                <div style="width: 24px; height: 24px; background: var(--accent-primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #000; font-weight: 800;">
                     <?= substr($user['full_name'], 0, 1) ?>
                 </div>
                 <span style="font-size: 13px; font-weight: 600;"><?= htmlspecialchars(explode(' ', $user['full_name'])[0]) ?></span>
             </div>
-            <a href="logout.php" class="btn btn-secondary" style="padding: 8px 16px; font-size: 12px; border-radius: 10px;">Log Out</a>
+            <a href="logout.php" class="btn btn-secondary" style="padding: 8px 16px; font-size: 12px;">Log Out</a>
         </div>
     </div>
 </header>
 
 <main class="container">
-    <div class="hero-bg">
-        <div class="hero-blob" style="top: 20%; right: -5%;"></div>
-        <div class="hero-blob" style="bottom: 10%; left: -5%; width: 500px; height: 500px; background: radial-gradient(circle, rgba(138, 43, 226, 0.1) 0%, rgba(0, 242, 255, 0.1) 100%);"></div>
-    </div>
-
     <div class="hub-header">
-        <h1>Discovery Hub</h1>
+        <h1>Discovery <span style="color: var(--accent-primary);">Hub.</span></h1>
         <p>Explore the best student-led innovation across the network.</p>
     </div>
 
     <div class="leaderboard-grid">
         <div class="lb-card">
-            <div class="lb-title"><i class="fas fa-heart" style="color: #ff3b30;"></i> Top Followed</div>
+            <div class="lb-title"><i class="fas fa-heart" style="color: var(--error-color);"></i> Top Followed</div>
             <?php foreach ($mostFollowed as $i => $s): ?>
                 <a href="startup_details.php?id=<?= $s['id'] ?>" class="lb-item">
                     <div class="lb-rank rank-<?= $i+1 ?>"><?= $i+1 ?></div>
                     <div style="flex: 1;">
-                        <div style="font-weight: 700;"><?= htmlspecialchars($s['name']) ?></div>
+                        <div style="font-weight: 700; color: var(--text-primary);"><?= htmlspecialchars($s['name']) ?></div>
                         <div style="font-size: 12px; color: var(--text-secondary);">by <?= htmlspecialchars($s['founder_name']) ?></div>
                     </div>
-                    <div style="font-weight: 700; color: var(--accent-blue);"><?= number_format($s['followers_count']) ?></div>
+                    <div style="font-weight: 800; color: var(--accent-primary);"><?= number_format($s['followers_count']) ?></div>
                 </a>
             <?php endforeach; ?>
         </div>
         <div class="lb-card">
-            <div class="lb-title"><i class="fas fa-rocket" style="color: var(--accent-blue);"></i> Most Funded</div>
+            <div class="lb-title"><i class="fas fa-rocket" style="color: var(--accent-primary);"></i> Most Funded</div>
             <?php foreach ($mostFunded as $i => $s): ?>
                 <a href="startup_details.php?id=<?= $s['id'] ?>" class="lb-item">
                     <div class="lb-rank rank-<?= $i+1 ?>"><?= $i+1 ?></div>
                     <div style="flex: 1;">
-                        <div style="font-weight: 700;"><?= htmlspecialchars($s['name']) ?></div>
+                        <div style="font-weight: 700; color: var(--text-primary);"><?= htmlspecialchars($s['name']) ?></div>
                         <div style="font-size: 12px; color: var(--text-secondary);">by <?= htmlspecialchars($s['founder_name']) ?></div>
                     </div>
-                    <div style="font-weight: 700; color: #2ecc71;">£<?= number_format($s['funded_amount']) ?></div>
+                    <div style="font-weight: 800; color: var(--success-color);">£<?= number_format($s['funded_amount']) ?></div>
                 </a>
             <?php endforeach; ?>
         </div>
     </div>
 
     <div style="margin-bottom: 40px; text-align: center;">
-        <h2 style="margin-bottom: 25px;">Founding Rounds</h2>
+        <h2 style="margin-bottom: 25px; color: var(--text-primary);">Founding Rounds</h2>
         <form method="GET" style="display: flex; gap: 10px; max-width: 600px; margin: 0 auto;">
-            <input type="text" name="q" value="<?= htmlspecialchars($q) ?>" placeholder="Search founding rounds..." class="form-control" style="flex: 1; background: var(--surface-color); border: 1px solid var(--border-color); color: #fff; padding: 12px 20px; border-radius: 12px;">
+            <input type="text" name="q" value="<?= htmlspecialchars($q) ?>" placeholder="Search founding rounds..." class="form-control" style="flex: 1;">
             <button type="submit" class="btn btn-primary">Filter</button>
         </form>
     </div>
 
     <div class="startup-grid">
         <?php foreach ($browseStartups as $s): ?>
-            <div class="startup-card" onclick="location.href='startup_details.php?id=<?= $s['id'] ?>'" style="cursor: pointer;">
-                <div style="display: flex; gap: 20px; align-items: center; margin-bottom: 20px;">
-                    <div style="width: 60px; height: 60px; background: var(--gradient-primary); border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 800; color: #fff;">
+            <div class="card" onclick="location.href='startup_details.php?id=<?= $s['id'] ?>'" style="cursor: pointer;">
+                <div style="display: flex; gap: 20px; align-items: center; margin-bottom: 24px;">
+                    <div style="width: 60px; height: 60px; background: var(--accent-primary); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 900; color: #000;">
                         <?= substr($s['name'], 0, 1) ?>
                     </div>
                     <div>
-                        <div style="font-weight: 700; font-size: 20px;"><?= htmlspecialchars($s['name']) ?></div>
+                        <div style="font-weight: 800; font-size: 20px; color: var(--text-primary);"><?= htmlspecialchars($s['name']) ?></div>
                         <div style="font-size: 13px; color: var(--text-secondary);">by <?= htmlspecialchars($s['founder_name']) ?></div>
                     </div>
                 </div>
-                <p style="color: var(--text-secondary); font-size: 14px; margin-bottom: 20px; line-height: 1.6; height: 42px; overflow: hidden;">
+                <p style="color: var(--text-secondary); font-size: 14px; margin-bottom: 24px; line-height: 1.6; height: 42px; overflow: hidden;">
                     <?= htmlspecialchars(substr($s['description'], 0, 100)) ?>...
                 </p>
                 <div style="display: flex; justify-content: space-between; align-items: center;">
                     <?php if (!empty($s['industry'])): ?>
-                        <span class="badge" style="font-size: 10px;"><?= htmlspecialchars($s['industry']) ?></span>
+                        <span style="font-size: 11px; font-weight: 700; color: var(--accent-primary); text-transform: uppercase; background: var(--bg-color); padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border-color);"><?= htmlspecialchars($s['industry']) ?></span>
                     <?php endif; ?>
-                    <span style="font-weight: 700; color: var(--accent-blue);">£<?= number_format($s['active_raised']) ?></span>
+                    <span style="font-weight: 900; color: var(--text-primary);">£<?= number_format($s['active_raised']) ?></span>
                 </div>
             </div>
         <?php endforeach; ?>
     </div>
 </main>
 
-<footer style="margin-top: 80px; padding: 60px 0; border-top: 1px solid var(--border-color); background: rgba(0,0,0,0.2);">
+<footer style="margin-top: 80px; padding: 60px 0; border-top: 1px solid var(--border-color);">
     <div class="container" style="text-align: center;">
         <div class="logo-container" style="justify-content: center; margin-bottom: 25px;">
             <img src="assets/images/logo.svg" alt="<?= htmlspecialchars($platformName) ?> Logo" class="logo-img" style="width: 30px; height: 30px;">

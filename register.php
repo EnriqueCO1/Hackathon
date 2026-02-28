@@ -97,84 +97,94 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
     <link rel="stylesheet" href="assets/css/custom.css?v=<?php echo time(); ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
-<body style="display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px;">
+<body style="display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; background: var(--bg-color);">
 
-<div class="card" style="width: 100%; max-width: 500px;">
-    <div class="logo" style="text-align: center; margin-bottom: 30px;"><?= htmlspecialchars($platformName) ?></div>
-    <h2 style="margin-bottom: 10px; text-align: center;">Join the Exclusive Network</h2>
-    <p style="text-align: center; color: var(--text-secondary); margin-bottom: 30px; font-size: 14px;">Verify your student or graduate status to get started.</p>
+<div class="card" style="width: 100%; max-width: 500px; padding: 40px;">
+    <div style="text-align: center; margin-bottom: 40px;">
+        <img src="assets/images/logo.svg" alt="Logo" style="width: 64px; height: 64px; margin-bottom: 16px;">
+        <div class="logo-text" style="font-size: 28px; justify-content: center;"><?= htmlspecialchars($platformName) ?></div>
+    </div>
+
+    <h2 style="margin-bottom: 8px; text-align: center; font-size: 24px; font-weight: 800;">Join the Exclusive Network</h2>
+    <p style="text-align: center; color: var(--text-secondary); margin-bottom: 32px; font-size: 14px;">Verify your student or graduate status to get started.</p>
 
     <?php if ($error): ?>
-        <div style="background: rgba(255, 0, 0, 0.1); border: 1px solid rgba(255, 0, 0, 0.3); color: #ff5555; padding: 12px; border-radius: 8px; margin-bottom: 20px;">
+        <div style="background: rgba(255, 68, 68, 0.1); border: 1px solid var(--error-color); color: var(--error-color); padding: 12px; border-radius: 8px; margin-bottom: 24px; text-align: center; font-weight: 600;">
             <?= htmlspecialchars($error) ?>
         </div>
     <?php endif; ?>
 
     <?php if ($success): ?>
-        <div style="background: rgba(0, 255, 0, 0.1); border: 1px solid rgba(0, 255, 0, 0.3); color: #55ff55; padding: 12px; border-radius: 8px; margin-bottom: 20px;">
+        <div style="background: rgba(0, 200, 83, 0.1); border: 1px solid var(--success-color); color: var(--success-color); padding: 12px; border-radius: 8px; margin-bottom: 24px; text-align: center; font-weight: 600;">
             <?= htmlspecialchars($success) ?>
         </div>
-        <p style="text-align: center;"><a href="login.php" class="btn btn-primary" style="width: 100%;">Go to Log In</a></p>
+        <p style="text-align: center;"><a href="login.php" class="btn btn-primary" style="width: 100%; padding: 16px;">Go to Log In</a></p>
     <?php else: ?>
         <form method="POST">
-            <div style="margin-bottom: 15px;">
-                <label style="display: block; margin-bottom: 8px; font-size: 14px; font-weight: 500;">Full Name</label>
-                <input type="text" name="full_name" required style="width: 100%; padding: 12px; border-radius: 12px; background: var(--surface-color); border: 1px solid var(--border-color); color: #fff;">
+            <div style="margin-bottom: 20px;">
+                <label>Full Name</label>
+                <input type="text" name="full_name" required placeholder="John Doe">
             </div>
-            <div style="margin-bottom: 15px;">
-                <label style="display: block; margin-bottom: 8px; font-size: 14px; font-weight: 500;">University Email</label>
-                <input type="email" name="email" required style="width: 100%; padding: 12px; border-radius: 12px; background: var(--surface-color); border: 1px solid var(--border-color); color: #fff;" placeholder="you@university.ac.uk">
-                <span id="founder-hint" style="font-size: 12px; color: var(--text-secondary); margin-top: 4px; display: block;">Only university/graduate emails (.edu, etc.) accepted for founders.</span>
+            <div style="margin-bottom: 20px;">
+                <label>University Email</label>
+                <input type="email" name="email" required placeholder="you@university.ac.uk">
+                <span id="founder-hint" style="font-size: 12px; color: var(--text-secondary); margin-top: 6px; display: block;">Only university/graduate emails accepted for founders.</span>
             </div>
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px;">
                 <div>
-                    <label style="display: block; margin-bottom: 8px; font-size: 14px; font-weight: 500;">University</label>
-                    <input type="text" name="university" required style="width: 100%; padding: 12px; border-radius: 12px; background: var(--surface-color); border: 1px solid var(--border-color); color: #fff;">
+                    <label>University</label>
+                    <input type="text" name="university" required placeholder="Oxford">
                 </div>
                 <div>
-                    <label style="display: block; margin-bottom: 8px; font-size: 14px; font-weight: 500;">Grad Year</label>
-                    <input type="number" name="graduation_year" required style="width: 100%; padding: 12px; border-radius: 12px; background: var(--surface-color); border: 1px solid var(--border-color); color: #fff;" placeholder="2026">
+                    <label>Grad Year</label>
+                    <input type="number" name="graduation_year" required placeholder="2026">
                 </div>
             </div>
-            <div style="margin-bottom: 15px;">
-                <label style="display: block; margin-bottom: 8px; font-size: 14px; font-weight: 500;">Password</label>
-                <input type="password" name="password" required style="width: 100%; padding: 12px; border-radius: 12px; background: var(--surface-color); border: 1px solid var(--border-color); color: #fff;">
+            <div style="margin-bottom: 20px;">
+                <label>Password</label>
+                <input type="password" name="password" required placeholder="••••••••">
             </div>
-            <div style="margin-bottom: 25px;">
-                <label style="display: block; margin-bottom: 8px; font-size: 14px; font-weight: 500;">I want to be a:</label>
+            <div style="margin-bottom: 32px;">
+                <label>I want to be a:</label>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
                     <label style="display: block; cursor: pointer;">
                         <input type="radio" name="role" value="founder" required style="display: none;" class="role-radio" onchange="toggleHint()">
-                        <div class="role-box" style="padding: 15px; border: 1px solid var(--border-color); border-radius: 12px; text-align: center; transition: all 0.2s;">
+                        <div class="role-box" style="padding: 15px; border: 1px solid var(--border-color); border-radius: 12px; text-align: center; transition: all 0.2s; font-weight: 700; color: var(--text-secondary);">
                             Founder
                         </div>
                     </label>
                     <label style="display: block; cursor: pointer;">
                         <input type="radio" name="role" value="investor" required style="display: none;" class="role-radio" onchange="toggleHint()">
-                        <div class="role-box" style="padding: 15px; border: 1px solid var(--border-color); border-radius: 12px; text-align: center; transition: all 0.2s;">
+                        <div class="role-box" style="padding: 15px; border: 1px solid var(--border-color); border-radius: 12px; text-align: center; transition: all 0.2s; font-weight: 700; color: var(--text-secondary);">
                             Investor
                         </div>
                     </label>
                 </div>
             </div>
-            <button type="submit" class="btn btn-primary" style="width: 100%; padding: 15px;">Create Account</button>
-            <p style="text-align: center; margin-top: 20px; color: var(--text-secondary); font-size: 14px;">Already have an account? <a href="login.php" style="color: var(--accent-blue);">Log In</a></p>
+            <button type="submit" class="btn btn-primary" style="width: 100%; padding: 16px;">Create Account</button>
+            <p style="text-align: center; margin-top: 24px; color: var(--text-secondary); font-size: 14px;">
+                Already have an account? <a href="login.php" style="color: var(--accent-primary); font-weight: 700;">Log In</a>
+            </p>
         </form>
     <?php endif; ?>
 </div>
 
 <script>
     function toggleHint() {
-        const isFounder = document.querySelector('input[name="role"]:checked').value === 'founder';
-        document.getElementById('founder-hint').style.display = isFounder ? 'block' : 'none';
+        const selectedRole = document.querySelector('input[name="role"]:checked');
+        if (selectedRole) {
+            const isFounder = selectedRole.value === 'founder';
+            document.getElementById('founder-hint').style.display = isFounder ? 'block' : 'none';
+        }
     }
+    toggleHint();
 </script>
 
 <style>
     .role-radio:checked + .role-box {
-        background: var(--gradient-primary);
-        border-color: transparent;
-        color: #fff;
+        background: var(--accent-primary) !important;
+        border-color: var(--accent-primary) !important;
+        color: #000 !important;
     }
 </style>
 

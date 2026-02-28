@@ -53,24 +53,18 @@ $myStartups = $stmt->fetchAll();
             position: absolute;
             top: -10px;
             right: -10px;
-            background: linear-gradient(45deg, #FFD700, #FFA500);
+            background: var(--warning-color);
             color: #000;
             padding: 5px 12px;
             border-radius: 20px;
             font-size: 11px;
             font-weight: 800;
             text-transform: uppercase;
-            box-shadow: 0 4px 10px rgba(255, 165, 0, 0.4);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
             display: flex;
             align-items: center;
             gap: 5px;
             z-index: 10;
-            animation: pulse 2s infinite;
-        }
-        @keyframes pulse {
-            0% { transform: scale(1); }
-            50% { transform: scale(1.05); }
-            100% { transform: scale(1); }
         }
         .btn-status {
             padding: 8px 12px;
@@ -89,18 +83,20 @@ $myStartups = $stmt->fetchAll();
             background: transparent;
         }
         .btn-cancel {
-            border-color: rgba(255, 59, 48, 0.3);
-            color: #ff3b30;
+            border-color: var(--error-color);
+            color: var(--error-color);
         }
         .btn-cancel:hover {
-            background: rgba(255, 59, 48, 0.1);
+            background: var(--error-color);
+            color: #fff;
         }
         .btn-finish {
-            border-color: rgba(48, 209, 88, 0.3);
-            color: #30d158;
+            border-color: var(--success-color);
+            color: var(--success-color);
         }
         .btn-finish:hover {
-            background: rgba(48, 209, 88, 0.1);
+            background: var(--success-color);
+            color: #000;
         }
     </style>
 </head>
@@ -121,22 +117,18 @@ $myStartups = $stmt->fetchAll();
             <a href="notifications.php" style="color: var(--text-secondary); position: relative; font-size: 18px;">
                 <i class="fas fa-bell"></i>
             </a>
-            <div style="display: flex; align-items: center; gap: 10px; padding: 5px 12px; background: rgba(255,255,255,0.05); border-radius: 50px; border: 1px solid var(--border-color);">
-                <div style="width: 24px; height: 24px; background: var(--gradient-primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #fff; font-weight: 800;">
+            <div style="display: flex; align-items: center; gap: 10px; padding: 6px 14px; background: var(--surface-color); border-radius: 50px; border: 1px solid var(--border-color);">
+                <div style="width: 24px; height: 24px; background: var(--accent-primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #000; font-weight: 800;">
                     <?= substr($user['full_name'], 0, 1) ?>
                 </div>
                 <span style="font-size: 13px; font-weight: 600;"><?= htmlspecialchars(explode(' ', $user['full_name'])[0]) ?></span>
             </div>
-            <a href="logout.php" class="btn btn-secondary" style="padding: 8px 16px; font-size: 12px; border-radius: 10px;">Log Out</a>
+            <a href="logout.php" class="btn btn-secondary" style="padding: 8px 16px; font-size: 12px;">Log Out</a>
         </div>
     </div>
 </header>
 
 <main class="container" style="padding-top: 50px; padding-bottom: 50px;">
-    <div class="hero-bg">
-        <div class="hero-blob" style="top: 10%; right: -10%;"></div>
-    </div>
-
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 40px;">
         <div>
             <h1>My Startups</h1>
@@ -146,7 +138,7 @@ $myStartups = $stmt->fetchAll();
     </div>
 
     <?php if (isset($_GET['success'])): ?>
-        <div style="background: rgba(48, 209, 88, 0.1); border: 1px solid rgba(48, 209, 88, 0.3); color: #30d158; padding: 15px; border-radius: 12px; margin-bottom: 25px; font-size: 14px; text-align: center;">
+        <div style="background: rgba(0, 200, 83, 0.1); border: 1px solid var(--success-color); color: var(--success-color); padding: 15px; border-radius: 12px; margin-bottom: 25px; font-size: 14px; text-align: center; font-weight: 600;">
             Round status updated successfully!
         </div>
     <?php endif; ?>
@@ -154,7 +146,7 @@ $myStartups = $stmt->fetchAll();
     <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 25px;">
         <?php if (empty($myStartups)): ?>
             <div class="card" style="grid-column: 1 / -1; text-align: center; padding: 60px 20px;">
-                <i class="fas fa-rocket" style="font-size: 64px; color: var(--accent-blue); opacity: 0.2; margin-bottom: 30px;"></i>
+                <i class="fas fa-rocket" style="font-size: 64px; color: var(--accent-primary); opacity: 0.2; margin-bottom: 30px;"></i>
                 <h3>No startups found</h3>
                 <p style="color: var(--text-secondary);">Start your journey by listing your first startup or idea.</p>
                 <a href="create_startup.php" class="btn btn-primary" style="margin-top: 25px;">List First Startup</a>
@@ -174,9 +166,9 @@ $myStartups = $stmt->fetchAll();
                     <?php endif; ?>
                     <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 15px;">
                         <div>
-                            <h3 style="margin: 0;"><?= htmlspecialchars($startup['name']) ?></h3>
+                            <h3 style="margin: 0; color: var(--text-primary);"><?= htmlspecialchars($startup['name']) ?></h3>
                         </div>
-                        <span style="font-size: 10px; text-transform: uppercase; padding: 4px 8px; background: <?= $startup['round_status'] === 'Active' ? 'rgba(48, 209, 88, 0.1)' : 'rgba(255, 255, 255, 0.05)' ?>; color: <?= $startup['round_status'] === 'Active' ? '#30d158' : '#aaa' ?>; border-radius: 4px; border: 1px solid <?= $startup['round_status'] === 'Active' ? 'rgba(48, 209, 88, 0.3)' : 'rgba(255, 255, 255, 0.1)' ?>;">
+                        <span style="font-size: 10px; text-transform: uppercase; padding: 4px 8px; background: var(--surface-color); color: <?= $startup['round_status'] === 'Active' ? 'var(--success-color)' : 'var(--text-secondary)' ?>; border-radius: 4px; border: 1px solid var(--border-color);">
                             <?= $startup['round_status'] === 'Active' ? 'Active Round' : 'Inactive' ?>
                         </span>
                     </div>
@@ -189,8 +181,8 @@ $myStartups = $stmt->fetchAll();
                             <span>£<?= number_format($raised) ?> Raised</span>
                             <span style="color: var(--text-secondary);"><?= $progress ?>%</span>
                         </div>
-                        <div style="width: 100%; height: 6px; background: var(--border-color); border-radius: 3px; overflow: hidden; margin-bottom: 15px;">
-                            <div style="width: <?= min(100, $progress) ?>%; height: 100%; background: var(--gradient-primary);"></div>
+                        <div style="width: 100%; height: 6px; background: var(--bg-color); border-radius: 3px; overflow: hidden; margin-bottom: 15px; border: 1px solid var(--border-color);">
+                            <div style="width: <?= min(100, $progress) ?>%; height: 100%; background: var(--accent-primary);"></div>
                         </div>
 
                         <!-- Management Buttons -->
@@ -212,15 +204,15 @@ $myStartups = $stmt->fetchAll();
                         </div>
 
                     <?php else: ?>
-                        <div style="margin-bottom: 25px; padding: 15px; background: rgba(255,255,255,0.02); border-radius: 12px; border: 1px dashed var(--border-color); text-align: center;">
-                            <a href="start_funding_round.php?id=<?= $startup['id'] ?>" style="color: var(--accent-blue); text-decoration: none; font-size: 13px; font-weight: 700;">
+                        <div style="margin-bottom: 25px; padding: 15px; background: var(--surface-color); border-radius: 12px; border: 1px dashed var(--border-color); text-align: center;">
+                            <a href="start_funding_round.php?id=<?= $startup['id'] ?>" style="color: var(--accent-primary); text-decoration: none; font-size: 13px; font-weight: 700;">
                                 <i class="fas fa-plus-circle"></i> Launch Funding Round
                             </a>
                         </div>
                     <?php endif; ?>
 
                     <div style="display: flex; gap: 10px; margin-top: auto;">
-                        <a href="startup_details.php?id=<?= $startup['id'] ?>" class="btn btn-outline" style="flex: 1; padding: 10px; font-size: 13px;">View Profile</a>
+                        <a href="startup_details.php?id=<?= $startup['id'] ?>" class="btn btn-secondary" style="flex: 1; padding: 10px; font-size: 13px;">View Profile</a>
                         <a href="create_startup.php?id=<?= $startup['id'] ?>" class="btn btn-secondary" style="padding: 10px; font-size: 13px;"><i class="fas fa-edit"></i></a>
                     </div>
                 </div>
@@ -229,7 +221,7 @@ $myStartups = $stmt->fetchAll();
     </div>
 </main>
 
-<footer style="margin-top: 80px; padding: 60px 0; border-top: 1px solid var(--border-color); background: rgba(0,0,0,0.2);">
+<footer style="margin-top: 80px; padding: 60px 0; border-top: 1px solid var(--border-color);">
     <div class="container" style="text-align: center;">
         <div class="logo-container" style="justify-content: center; margin-bottom: 25px;">
             <img src="assets/images/logo.svg" alt="<?= htmlspecialchars($platformName) ?> Logo" class="logo-img" style="width: 30px; height: 30px;">

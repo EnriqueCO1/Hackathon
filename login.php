@@ -55,30 +55,36 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
     <link rel="stylesheet" href="assets/css/custom.css?v=<?php echo time(); ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
-<body style="display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px;">
+<body style="display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; background: var(--bg-color);">
 
-<div class="card" style="width: 100%; max-width: 400px;">
-    <div class="logo" style="text-align: center; margin-bottom: 30px;"><?= htmlspecialchars($platformName) ?></div>
-    <h2 style="margin-bottom: 10px; text-align: center;">Welcome Back</h2>
-    <p style="text-align: center; color: var(--text-secondary); margin-bottom: 30px; font-size: 14px;">Log in to access your startup network.</p>
+<div class="card" style="width: 100%; max-width: 400px; padding: 40px;">
+    <div style="text-align: center; margin-bottom: 40px;">
+        <img src="assets/images/logo.svg" alt="Logo" style="width: 64px; height: 64px; margin-bottom: 16px;">
+        <div class="logo-text" style="font-size: 28px; justify-content: center;"><?= htmlspecialchars($platformName) ?></div>
+    </div>
+    
+    <h2 style="margin-bottom: 8px; text-align: center; font-size: 24px; font-weight: 800;">Welcome Back</h2>
+    <p style="text-align: center; color: var(--text-secondary); margin-bottom: 32px; font-size: 14px;">Log in to access your startup network.</p>
 
     <?php if ($error): ?>
-        <div style="background: rgba(255, 0, 0, 0.1); border: 1px solid rgba(255, 0, 0, 0.3); color: #ff5555; padding: 12px; border-radius: 8px; margin-bottom: 20px;">
+        <div style="background: rgba(255, 68, 68, 0.1); border: 1px solid var(--error-color); color: var(--error-color); padding: 12px; border-radius: 8px; margin-bottom: 24px; font-size: 14px; text-align: center; font-weight: 600;">
             <?= htmlspecialchars($error) ?>
         </div>
     <?php endif; ?>
 
     <form method="POST">
-        <div style="margin-bottom: 15px;">
-            <label style="display: block; margin-bottom: 8px; font-size: 14px; font-weight: 500;">Email Address</label>
-            <input type="email" name="email" required style="width: 100%; padding: 12px; border-radius: 12px; background: var(--surface-color); border: 1px solid var(--border-color); color: #fff;">
+        <div style="margin-bottom: 20px;">
+            <label>Email Address</label>
+            <input type="email" name="email" required placeholder="name@university.edu">
         </div>
-        <div style="margin-bottom: 25px;">
-            <label style="display: block; margin-bottom: 8px; font-size: 14px; font-weight: 500;">Password</label>
-            <input type="password" name="password" required style="width: 100%; padding: 12px; border-radius: 12px; background: var(--surface-color); border: 1px solid var(--border-color); color: #fff;">
+        <div style="margin-bottom: 32px;">
+            <label>Password</label>
+            <input type="password" name="password" required placeholder="••••••••">
         </div>
-        <button type="submit" class="btn btn-primary" style="width: 100%; padding: 15px;">Log In</button>
-        <p style="text-align: center; margin-top: 20px; color: var(--text-secondary); font-size: 14px;">Don't have an account? <a href="register.php" style="color: var(--accent-blue);">Sign Up</a></p>
+        <button type="submit" class="btn btn-primary" style="width: 100%; padding: 16px;">Log In</button>
+        <p style="text-align: center; margin-top: 24px; color: var(--text-secondary); font-size: 14px;">
+            Don't have an account? <a href="register.php" style="color: var(--accent-primary); font-weight: 700;">Sign Up</a>
+        </p>
     </form>
 </div>
 
