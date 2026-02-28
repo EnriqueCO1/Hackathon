@@ -2,7 +2,7 @@
 session_start();
 require_once 'db/config.php';
 
-if (!isset($_SESSION['user_id']) || $_SESSION['user_role'] !== 'investor') {
+if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'investor') {
     header('Location: login.php');
     exit;
 }
@@ -45,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // 1. Create investment record
             // Note: We'll assume 1% equity for every £1000 for simplicity or use a formula
             // Actually let's look at the database schema for investments
-            $equity_pct = round(($amount / $startup['funding_goal']) * 10, 2); // Mock logic for equity
+            $equity_pct = 0.00; // Mock logic for equity
 
             $stmt = db()->prepare("INSERT INTO investments (startup_id, investor_id, funding_round_id, amount, equity_pct, status) VALUES (?, ?, ?, ?, ?, 'pending')");
             $stmt->execute([$startupId, $investor_id, $startup['round_id'], $amount, $equity_pct]);

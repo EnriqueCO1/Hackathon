@@ -312,7 +312,6 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
                                 </div>
                                 <div style="text-align: right;">
                                     <div style="font-weight: 900; color: #fff; font-size: 18px;">£<?= number_format($inv['amount']) ?></div>
-                                    <div style="font-size: 12px; color: var(--accent-blue); font-weight: 700;"><?= $inv['equity_pct'] ?>% Equity</div>
                                 </div>
                             </div>
                         <?php endforeach; ?>

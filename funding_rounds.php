@@ -89,7 +89,7 @@ $activeRounds = $stmt->fetchAll();
             <?php foreach ($activeRounds as $round): 
                 $goal = $round['active_goal'];
                 $raised = $round['active_raised'];
-                $progress = round(($raised / ($goal ?: 1)) * 100);
+                $progress = ($raised > 0 && ($raised / ($goal ?: 1)) * 100 < 1) ? 1 : round(($raised / ($goal ?: 1)) * 100);
             ?>
                 <div class="card" style="position: relative; padding: 35px;">
                     <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px;">

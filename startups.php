@@ -127,7 +127,7 @@ $myStartups = $stmt->fetchAll();
             <?php foreach ($myStartups as $startup): 
                 $goal = $startup['active_goal'] ?? $startup['funding_target'];
                 $raised = $startup['active_raised'] ?? $startup['funding_raised'];
-                $progress = round(($raised / ($goal ?: 1)) * 100);
+                $progress = ($raised > 0 && ($raised / ($goal ?: 1)) * 100 < 1) ? 1 : round(($raised / ($goal ?: 1)) * 100);
                 $isTrending = in_array($startup['id'], $trendingIds);
             ?>
                 <div class="card" style="position: relative;">
