@@ -79,6 +79,11 @@ if ($user['role'] === 'founder') {
     $myInvestments = $stmt->fetchAll();
 }
 
+// Fetch Wallet Transactions
+$stmt = db()->prepare("SELECT * FROM wallet_transactions WHERE user_id = ? ORDER BY created_at DESC LIMIT 5");
+$stmt->execute([$_SESSION['user_id']]);
+$transactions = $stmt->fetchAll();
+
 function number_get_formatted($num) {
     return number_format((float)$num, 0, '.', ',');
 }
@@ -98,155 +103,106 @@ function number_get_formatted($num) {
         .trending-pill {
             background: linear-gradient(45deg, #FFD700, #FFA500);
             color: #000;
-            padding: 2px 8px;
-            border-radius: 4px;
-            font-size: 10px;
+            padding: 4px 12px;
+            border-radius: 50px;
+            font-size: 11px;
             font-weight: 800;
             text-transform: uppercase;
+            letter-spacing: 0.5px;
             display: inline-flex;
             align-items: center;
-            gap: 3px;
-            margin-left: 8px;
-            vertical-align: middle;
+            gap: 5px;
         }
-        .profile-link-card {
-            text-decoration: none;
-            color: inherit;
-            transition: transform 0.2s;
-            display: block;
+        .transaction-item {
+            padding: 12px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
         }
-        .profile-link-card:hover {
-            transform: translateY(-2px);
-        }
-        
-        /* Modal Styles */
-        .modal {
-            display: none;
-            position: fixed;
-            z-index: 1000;
-            left: 0;
-            top: 0;
-            width: 100%;
-            height: 100%;
-            background-color: rgba(0,0,0,0.8);
-            backdrop-filter: blur(5px);
-        }
-        .modal-content {
-            background-color: #1a1a24;
-            margin: 10% auto;
-            padding: 40px;
-            border: 1px solid var(--border-color);
-            width: 400px;
-            border-radius: 32px;
-            box-shadow: 0 25px 50px rgba(0,0,0,0.5);
+        .transaction-item:last-child {
+            border-bottom: none;
         }
     </style>
 </head>
-<body>
+<body style="background: #000; color: #fff; font-family: 'Inter', sans-serif;">
 
-<header>
-    <div class="container" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-        <a href="dashboard.php" class="logo-container">
-            <img src="assets/images/logo.svg" alt="<?= htmlspecialchars($platformName) ?> Logo" class="logo-img">
-            <span class="logo-text"><?= htmlspecialchars($platformName) ?></span>
+<nav style="padding: 20px 40px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); background: rgba(0,0,0,0.8); backdrop-filter: blur(20px); position: sticky; top: 0; z-index: 1000;">
+    <div style="display: flex; align-items: center; gap: 40px;">
+        <a href="index.php" style="text-decoration: none; display: flex; align-items: center; gap: 10px;">
+            <div style="width: 32px; height: 32px; background: var(--gradient-primary); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 900; font-size: 18px;">G</div>
+            <span style="font-weight: 900; font-size: 22px; letter-spacing: -1px; color: #fff;"><?= htmlspecialchars($platformName) ?></span>
         </a>
-        <nav class="nav-links">
-            <?php if ($user['role'] === 'founder'): ?>
-                <a href="startups.php">My Startups</a>
-                <a href="partners.php">Find Partners</a>
-            <?php else: ?>
-                <a href="funding_rounds.php">Founding Rounds</a>
-                <a href="portfolio.php">Portfolio</a>
-                <a href="discover.php">Discovery Hub</a>
-            <?php endif; ?>
-            <a href="messages.php">Messages</a>
-        </nav>
-        <div style="display: flex; align-items: center; gap: 15px;">
-            <a href="notifications.php" style="color: var(--text-secondary); position: relative; font-size: 18px;">
-                <i class="fas fa-bell"></i>
-            </a>
-            <div style="display: flex; align-items: center; gap: 10px; padding: 5px 12px; background: rgba(255,255,255,0.05); border-radius: 50px; border: 1px solid var(--border-color);">
-                <div style="width: 24px; height: 24px; background: var(--gradient-primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #fff; font-weight: 800;">
-                    <?= substr($user['full_name'], 0, 1) ?>
-                </div>
-                <span style="font-size: 13px; font-weight: 600;"><?= htmlspecialchars(explode(' ', $user['full_name'])[0]) ?></span>
-            </div>
-            <a href="logout.php" class="btn btn-secondary" style="padding: 8px 16px; font-size: 12px; border-radius: 10px;">Log Out</a>
+        <div style="display: flex; gap: 25px;">
+            <a href="dashboard.php" style="color: #fff; text-decoration: none; font-size: 14px; font-weight: 700; opacity: 1;">Dashboard</a>
+            <a href="discover.php" style="color: #fff; text-decoration: none; font-size: 14px; font-weight: 600; opacity: 0.6;">Discover</a>
+            <a href="messages.php" style="color: #fff; text-decoration: none; font-size: 14px; font-weight: 600; opacity: 0.6;">Messages</a>
         </div>
     </div>
-</header>
+    <div style="display: flex; align-items: center; gap: 20px;">
+        <div style="background: rgba(255,255,255,0.05); padding: 8px 16px; border-radius: 50px; border: 1px solid var(--border-color); display: flex; align-items: center; gap: 10px;">
+            <i class="fas fa-wallet" style="color: var(--accent-blue); font-size: 12px;"></i>
+            <span id="header-wallet-balance" style="font-weight: 800; font-size: 13px;">£<?= number_format($user['balance'], 2) ?></span>
+        </div>
+        <a href="logout.php" style="color: #ff3b30; text-decoration: none; font-size: 13px; font-weight: 700;">Logout</a>
+    </div>
+</nav>
 
-<main class="container" style="padding-top: 60px; padding-bottom: 80px;">
-    <div class="hero-bg">
-        <div class="hero-blob" style="top: 5%; left: -15%;"></div>
-        <div class="hero-blob" style="bottom: 10%; right: -15%; width: 500px; height: 500px; background: radial-gradient(circle, rgba(138, 43, 226, 0.1) 0%, rgba(0, 242, 255, 0.1) 100%);"></div>
+<main style="max-width: 1400px; margin: 40px auto; padding: 0 40px;">
+    <div style="margin-bottom: 40px;">
+        <h1 style="font-size: 42px; font-weight: 900; margin: 0; letter-spacing: -1.5px;">Welcome back, <?= explode(' ', htmlspecialchars($user['full_name']))[0] ?>!</h1>
+        <p style="color: var(--text-secondary); font-size: 18px; margin-top: 10px;">Here's what's happening in your venture ecosystem.</p>
     </div>
 
-    <div style="margin-bottom: 60px;">
-        <div class="match-score-pill" style="margin-bottom: 20px;"><i class="fas fa-rocket"></i> Launchpad Active</div>
-        <h1 style="font-size: 56px; font-weight: 900; letter-spacing: -2px; line-height: 1.1;">Welcome back, <span style="background: var(--gradient-primary); -webkit-background-clip: text; -webkit-text-fill-color: transparent;"><?= htmlspecialchars(explode(' ', $user['full_name'])[0]) ?>.</span></h1>
-        <p style="color: var(--text-secondary); font-size: 20px; margin-top: 10px;">Your command center for the next big thing.</p>
-    </div>
-
-    <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 40px;">
+    <div style="display: grid; grid-template-columns: 1fr 380px; gap: 40px;">
         <div>
             <?php if ($user['role'] === 'founder'): ?>
-                <div class="card" style="margin-bottom: 40px; padding: 35px;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
-                        <h3 style="margin: 0; font-size: 24px; font-weight: 800;">My Ventures</h3>
-                        <div style="display: flex; gap: 10px;">
-                            <a href="create_startup.php" class="btn btn-primary" style="padding: 12px 24px; font-size: 14px;">+ Launch Startup</a>
-                        </div>
-                    </div>
-                    
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px;">
+                    <h3 style="margin: 0; font-size: 24px; font-weight: 800;">My Ventures</h3>
+                    <a href="create_startup.php" class="btn btn-primary" style="padding: 12px 24px; font-size: 14px;">+ Register New Startup</a>
+                </div>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 25px; margin-bottom: 40px;">
                     <?php if (empty($myStartups)): ?>
-                        <div style="text-align: center; padding: 60px 0; background: rgba(255,255,255,0.02); border-radius: 32px; border: 1px dashed var(--border-color);">
+                        <div class="card" style="grid-column: span 2; padding: 60px; text-align: center; border-style: dashed;">
                             <div class="card-icon" style="margin: 0 auto 20px; background: rgba(0, 242, 255, 0.1);"><i class="fas fa-rocket"></i></div>
-                            <p style="color: var(--text-secondary); margin-bottom: 25px; font-size: 18px;">Ready to share your vision with the world?</p>
-                            <a href="create_startup.php" class="btn btn-primary">Start Your First Round</a>
+                            <h3 style="font-size: 22px; font-weight: 800; margin-bottom: 10px;">No startups registered</h3>
+                            <p style="color: var(--text-secondary); margin-bottom: 25px;">Ready to change the world? Start by registering your venture.</p>
+                            <a href="create_startup.php" class="btn btn-primary">Get Started</a>
                         </div>
                     <?php else: ?>
-                        <div style="display: grid; grid-template-columns: 1fr; gap: 20px;">
-                            <?php foreach ($myStartups as $startup): 
-                                $goal = $startup['active_goal'] ?? $startup['funding_target'];
-                                $raised = $startup['active_raised'] ?? $startup['funding_raised'];
-                                $isTrending = in_array($startup['id'], $trendingIds);
-                            ?>
-                                <div class="candidate-card" style="padding: 25px; display: flex; justify-content: space-between; align-items: center; cursor: pointer;" onclick="window.location.href='startup_details.php?id=<?= $startup['id'] ?>'">
-                                    <div style="display: flex; align-items: center; gap: 20px;">
-                                        <div style="width: 60px; height: 60px; background: var(--gradient-primary); border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 24px; color: #fff; font-weight: 800;">
-                                            <?= substr($startup['name'], 0, 1) ?>
-                                        </div>
-                                        <div>
-                                            <div style="font-weight: 800; font-size: 20px; margin-bottom: 6px;">
-                                                <?= htmlspecialchars($startup['name']) ?>
-                                                <?php if ($isTrending): ?>
-                                                    <span class="trending-pill"><i class="fas fa-fire"></i> Trending</span>
-                                                <?php endif; ?>
-                                            </div>
-                                            <div style="font-size: 14px; color: var(--text-secondary); display: flex; align-items: center; gap: 12px;">
-                                                <span style="padding: 4px 10px; background: rgba(0, 242, 255, 0.1); color: var(--accent-blue); border-radius: 8px; font-weight: 700; font-size: 12px; letter-spacing: 0.5px;">
-                                                    <?= strtoupper($startup['round_status'] ?? 'Draft') ?>
-                                                </span>
-                                                <span style="opacity: 0.7;">Target: £<?= number_get_formatted($goal) ?></span>
-                                            </div>
-                                        </div>
+                        <?php foreach ($myStartups as $startup): ?>
+                            <div class="candidate-card" style="padding: 30px; cursor: pointer;" onclick="window.location.href='startup_details.php?id=<?= $startup['id'] ?>'">
+                                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px;">
+                                    <div style="width: 64px; height: 64px; background: var(--surface-color); border-radius: 20px; display: flex; align-items: center; justify-content: center; font-size: 28px; border: 1px solid var(--border-color);">
+                                        <i class="fas fa-building" style="opacity: 0.5;"></i>
                                     </div>
-                                    <div style="display: flex; gap: 20px; align-items: center;">
-                                        <div style="text-align: right;">
-                                            <div style="font-size: 22px; font-weight: 900; color: #fff;">£<?= number_get_formatted($raised) ?></div>
-                                            <div style="font-size: 13px; color: var(--text-secondary); opacity: 0.6;">Funds Raised</div>
-                                        </div>
-                                        <?php if ($startup['round_status'] === 'Active'): ?>
-                                            <div style="display: flex; gap: 8px;">
-                                                <button onclick="event.stopPropagation(); updateRound(<?= $startup['round_id'] ?>, 'Closed')" class="btn" style="padding: 8px 12px; font-size: 11px; background: #28a745; color: #fff; border: none; border-radius: 8px;">Finish</button>
-                                                <button onclick="event.stopPropagation(); updateRound(<?= $startup['round_id'] ?>, 'Cancelled')" class="btn" style="padding: 8px 12px; font-size: 11px; background: #dc3545; color: #fff; border: none; border-radius: 8px;">Cancel</button>
-                                            </div>
-                                        <?php endif; ?>
-                                    </div>
+                                    <span class="status-pill status-active" style="background: <?= $startup['status'] === 'public' ? 'rgba(76, 217, 100, 0.1)' : 'rgba(255, 255, 255, 0.05)' ?>; color: <?= $startup['status'] === 'public' ? '#4cd964' : '#999' ?>;">
+                                        <?= strtoupper($startup['status']) ?>
+                                    </span>
                                 </div>
-                            <?php endforeach; ?>
-                        </div>
+                                <h3 style="margin: 0 0 8px; font-size: 22px; font-weight: 900;"><?= htmlspecialchars($startup['name']) ?></h3>
+                                <p style="color: var(--text-secondary); font-size: 14px; margin-bottom: 25px; line-height: 1.5; height: 42px; overflow: hidden;"><?= htmlspecialchars($startup['description']) ?></p>
+                                
+                                <?php if ($startup['active_goal'] > 0): ?>
+                                    <div style="background: rgba(255,255,255,0.03); padding: 15px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.05);">
+                                        <div style="display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">
+                                            <span style="color: var(--accent-blue);">Active Funding Round</span>
+                                            <span><?= round(($startup['active_raised'] / $startup['active_goal']) * 100) ?>%</span>
+                                        </div>
+                                        <div class="progress-bar" style="height: 6px; margin-bottom: 10px;">
+                                            <div class="progress-fill" style="width: <?= min(100, ($startup['active_raised'] / $startup['active_goal']) * 100) ?>%;"></div>
+                                        </div>
+                                        <div style="display: flex; justify-content: space-between; font-size: 14px; font-weight: 800;">
+                                            <span>£<?= number_get_formatted($startup['active_raised']) ?></span>
+                                            <span style="color: var(--text-secondary);">Target: £<?= number_get_formatted($startup['active_goal']) ?></span>
+                                        </div>
+                                    </div>
+                                <?php else: ?>
+                                    <a href="start_funding_round.php?startup_id=<?= $startup['id'] ?>" class="btn" style="width: 100%; padding: 12px; font-size: 13px; font-weight: 800; background: rgba(0, 242, 255, 0.1); color: var(--accent-blue); border-radius: 12px; text-decoration: none; display: inline-block; text-align: center;">Start Funding Round</a>
+                                <?php endif; ?>
+                            </div>
+                        <?php endforeach; ?>
                     <?php endif; ?>
                 </div>
             <?php else: ?>
@@ -313,6 +269,29 @@ function number_get_formatted($num) {
                         <i class="fas fa-minus-circle" style="margin-right: 5px;"></i> Withdraw
                     </button>
                 </div>
+                
+                <!-- Recent Transactions -->
+                <div style="margin-top: 30px; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 20px;">
+                    <h4 style="font-size: 12px; font-weight: 800; color: #999; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 15px;">Recent Transactions</h4>
+                    <?php if (empty($transactions)): ?>
+                        <p style="font-size: 12px; color: var(--text-secondary); text-align: center; opacity: 0.5;">No transactions yet.</p>
+                    <?php else: ?>
+                        <div id="transaction-list">
+                            <?php foreach ($transactions as $tx): ?>
+                                <div class="transaction-item">
+                                    <div>
+                                        <div style="font-size: 13px; font-weight: 700; color: #fff;"><?= htmlspecialchars($tx['description']) ?></div>
+                                        <div style="font-size: 11px; color: #666;"><?= date('M d, H:i', strtotime($tx['created_at'])) ?></div>
+                                    </div>
+                                    <div style="font-size: 14px; font-weight: 900; color: <?= in_array($tx['type'], ['add', 'investment_in']) ? '#4cd964' : '#ff3b30' ?>;">
+                                        <?= in_array($tx['type'], ['add', 'investment_in']) ? '+' : '-' ?>£<?= number_format($tx['amount'], 2) ?>
+                                    </div>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+
                 <p style="font-size: 11px; color: var(--text-secondary); margin-top: 15px; text-align: center; opacity: 0.6;">
                     <?php if ($user['role'] === 'founder'): ?>
                         Manage your startup capital and dividend funds.
@@ -330,11 +309,11 @@ function number_get_formatted($num) {
                 <a href="profile.php?id=<?= $user['id'] ?>" class="profile-link-card">
                     <div style="display: flex; align-items: center; gap: 20px; margin-bottom: 25px;">
                         <div style="width: 80px; height: 80px; background: var(--gradient-primary); border-radius: 24px; display: flex; align-items: center; justify-content: center; font-size: 32px; color: #fff; font-weight: 900; box-shadow: 0 15px 30px rgba(0, 122, 255, 0.2);">
-                            <?= substr($user['full_name'], 0, 1) ?>
+                            <?= substr($user['full_name'] ?? 'U', 0, 1) ?>
                         </div>
                         <div>
-                            <div style="font-weight: 900; font-size: 22px; letter-spacing: -0.5px;"><?= htmlspecialchars($user['full_name']) ?></div>
-                            <div style="font-size: 14px; color: var(--accent-blue); font-weight: 700; opacity: 0.8;"><?= htmlspecialchars($user['university']) ?></div>
+                            <div style="font-weight: 900; font-size: 22px; letter-spacing: -0.5px;"><?= htmlspecialchars($user['full_name'] ?? 'User') ?></div>
+                            <div style="font-size: 14px; color: var(--accent-blue); font-weight: 700; opacity: 0.8;"><?= htmlspecialchars($user['university'] ?? 'Student') ?></div>
                         </div>
                     </div>
                 </a>
@@ -423,8 +402,9 @@ document.getElementById('wallet-form').addEventListener('submit', function(e) {
     .then(data => {
         if (data.success) {
             document.getElementById('wallet-balance').innerText = '£' + parseFloat(data.new_balance).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+            document.getElementById('header-wallet-balance').innerText = '£' + parseFloat(data.new_balance).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
             closeWalletModal();
-            alert(formData.get('action') === 'add' ? 'Funds added successfully!' : 'Withdrawal successful!');
+            location.reload(); // Reload to show new transaction
         } else {
             alert('Error: ' + data.error);
         }
