@@ -68,7 +68,7 @@ if ($user['role'] === 'founder') {
         SELECT s.*, fr.funding_goal as active_goal, fr.funding_raised as active_raised, fr.status as round_status, fr.id as round_id 
         FROM startups s 
         LEFT JOIN funding_rounds fr ON s.id = fr.startup_id AND fr.status = 'Active'
-        WHERE s.user_id = ? 
+        WHERE s.founder_id = ? 
         ORDER BY s.created_at DESC
     ");
     $stmt->execute([$_SESSION['user_id']]);

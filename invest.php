@@ -14,7 +14,7 @@ if (!$startupId) {
 }
 
 $stmt = db()->prepare("
-    SELECT s.*, fr.id as round_id, fr.funding_goal, fr.funding_raised, fr.status as round_status, s.user_id as founder_id
+    SELECT s.*, fr.id as round_id, fr.funding_goal, fr.funding_raised, fr.status as round_status, s.founder_id as founder_id
     FROM startups s 
     LEFT JOIN funding_rounds fr ON s.id = fr.startup_id AND fr.status = 'Active'
     WHERE s.id = ?
