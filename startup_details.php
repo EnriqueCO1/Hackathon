@@ -64,11 +64,6 @@ if ($isFounder) {
     ");
     $stmt->execute([$startupId]);
     $approvedInvestments = $stmt->fetchAll();
-    
-    // Fetch Wallet Transactions for Founder
-    $stmt = db()->prepare("SELECT * FROM wallet_transactions WHERE user_id = ? ORDER BY created_at DESC LIMIT 5");
-    $stmt->execute([$_SESSION['user_id']]);
-    $transactions = $stmt->fetchAll();
 }
 
 function getNextDividendInfo($investmentDate) {
@@ -89,18 +84,6 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/custom.css?v=<?php echo time(); ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <style>
-        .transaction-item {
-            padding: 12px 0;
-            border-bottom: 1px solid rgba(255,255,255,0.05);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-        .transaction-item:last-child {
-            border-bottom: none;
-        }
-    </style>
 </head>
 <body style="background: #000; color: #fff; font-family: 'Inter', sans-serif;">
 
@@ -224,28 +207,6 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
                     <div style="font-size: 12px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px;">Total Investments Received</div>
                     <div style="font-size: 24px; font-weight: 900; color: var(--accent-blue); margin-top: 5px;">£<?= number_format($startup['funding_raised'], 2) ?></div>
                 </div>
-            </div>
-
-            <!-- Recent Transactions -->
-            <div style="border-top: 1px solid rgba(255,255,255,0.05); padding-top: 20px;">
-                <h4 style="font-size: 12px; font-weight: 800; color: #999; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 15px;">Recent Pot Transactions</h4>
-                <?php if (empty($transactions)): ?>
-                    <p style="font-size: 12px; color: var(--text-secondary); text-align: center; opacity: 0.5;">No transactions yet.</p>
-                <?php else: ?>
-                    <div id="transaction-list">
-                        <?php foreach ($transactions as $tx): ?>
-                            <div class="transaction-item">
-                                <div>
-                                    <div style="font-size: 13px; font-weight: 700; color: #fff;"><?= htmlspecialchars($tx['description']) ?></div>
-                                    <div style="font-size: 11px; color: #666;"><?= date('M d, H:i', strtotime($tx['created_at'])) ?></div>
-                                </div>
-                                <div style="font-size: 14px; font-weight: 900; color: <?= in_array($tx['type'], ['add', 'investment_in']) ? '#4cd964' : '#ff3b30' ?>;">
-                                    <?= in_array($tx['type'], ['add', 'investment_in']) ? '+' : '-' ?>£<?= number_format($tx['amount'], 2) ?>
-                                </div>
-                            </div>
-                        <?php endforeach; ?>
-                    </div>
-                <?php endif; ?>
             </div>
 
             <p style="margin-top: 20px; color: var(--text-secondary); font-size: 13px; opacity: 0.8;">
@@ -460,7 +421,6 @@ document.getElementById('wallet-form').addEventListener('submit', function(e) {
                 document.getElementById('startup-wallet-balance').innerText = formattedBalance;
             }
             closeWalletModal();
-            location.reload(); // Reload to show new transaction
         } else {
             alert('Error: ' + data.error);
         }
