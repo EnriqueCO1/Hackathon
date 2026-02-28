@@ -7,6 +7,11 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
+$user_id = $_SESSION['user_id'];
+$stmt = db()->prepare("SELECT * FROM users WHERE id = ?");
+$stmt->execute([$user_id]);
+$user = $stmt->fetch();
+
 $startupId = $_GET['id'] ?? null;
 if (!$startupId) {
     header('Location: startups.php');
@@ -23,7 +28,7 @@ if (!$startup) {
 
 // Check if user is the founder or an investor
 $isFounder = ($_SESSION['user_id'] == $startup['founder_id']);
-$isInvestor = ($_SESSION['user_role'] == 'investor');
+$isInvestor = ($user['role'] == 'investor');
 
 // Basic permissions check
 if (!$isFounder && $startup['status'] === 'private' && !$isInvestor) {
@@ -34,23 +39,27 @@ if (!$isFounder && $startup['status'] === 'private' && !$isInvestor) {
 $canSeeHistory = $isFounder || $isInvestor;
 $fundingHistory = [];
 if ($canSeeHistory) {
-    $stmt = db()->prepare("SELECT i.*, u.name as investor_name FROM investments i JOIN users u ON i.investor_id = u.id WHERE i.startup_id = ? ORDER BY i.created_at DESC");
+    $stmt = db()->prepare("SELECT i.*, u.full_name as investor_name FROM investments i JOIN users u ON i.investor_id = u.id WHERE i.startup_id = ? ORDER BY i.created_at DESC");
     $stmt->execute([$startupId]);
     $fundingHistory = $stmt->fetchAll();
 }
 
 // Fetch founders
-$stmt = db()->prepare("SELECT name FROM users WHERE id = ?");
+$stmt = db()->prepare("SELECT full_name as name FROM users WHERE id = ?");
 $stmt->execute([$startup['founder_id']]);
 $founder = $stmt->fetch();
 
+$platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <title><?= htmlspecialchars($startup['name']) ?> | Startup Details</title>
-    <link rel="stylesheet" href="assets/css/custom.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/custom.css?v=<?php echo time(); ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <style>
         :root {
@@ -120,6 +129,35 @@ $founder = $stmt->fetch();
 </head>
 <body style="background: #000; color: #fff;">
 
+<header>
+    <div class="container" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+        <a href="dashboard.php" class="logo-container">
+            <img src="assets/images/logo.svg" alt="<?= htmlspecialchars($platformName) ?> Logo" class="logo-img">
+            <span class="logo-text"><?= htmlspecialchars($platformName) ?></span>
+        </a>
+        <nav class="nav-links">
+            <?php if ($user['role'] === 'founder'): ?>
+                <a href="startups.php">My Startups</a>
+                <a href="partners.php">Find Partners</a>
+            <?php else: ?>
+                <a href="startups.php">Browse Startups</a><a href="funding_rounds.php">Funding Rounds</a>
+                <a href="portfolio.php">Portfolio</a>
+                <a href="discover.php">Discovery Hub</a>
+            <?php endif; ?>
+            <a href="messages.php">Messages</a>
+        </nav>
+        <div style="display: flex; align-items: center; gap: 15px;">
+            <div style="display: flex; align-items: center; gap: 10px; padding: 5px 12px; background: rgba(255,255,255,0.05); border-radius: 50px; border: 1px solid var(--border-color);">
+                <div style="width: 24px; height: 24px; background: var(--gradient-primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #fff; font-weight: 800;">
+                    <?= substr($user['full_name'], 0, 1) ?>
+                </div>
+                <span style="font-size: 13px; font-weight: 600;"><?= htmlspecialchars(explode(' ', $user['full_name'])[0]) ?></span>
+            </div>
+            <a href="logout.php" class="btn btn-secondary" style="padding: 8px 16px; font-size: 12px; border-radius: 10px;">Log Out</a>
+        </div>
+    </div>
+</header>
+
 <div class="container" style="padding: 60px 20px;">
     <div style="max-width: 900px; margin: 0 auto;">
         
@@ -152,7 +190,7 @@ $founder = $stmt->fetch();
                 </a>
             </div>
             <?php elseif ($isFounder): ?>
-            <a href="create_startup.php" style="background: rgba(255,255,255,0.05); border: 1px solid var(--border-color); color: #fff; padding: 16px 24px; border-radius: 14px; text-decoration: none; font-weight: 700; display: inline-flex; align-items: center; gap: 10px;">
+            <a href="create_startup.php?id=<?= $startup['id'] ?>" style="background: rgba(255,255,255,0.05); border: 1px solid var(--border-color); color: #fff; padding: 16px 24px; border-radius: 14px; text-decoration: none; font-weight: 700; display: inline-flex; align-items: center; gap: 10px;">
                 <i class="fas fa-edit"></i> Edit Profile
             </a>
             <?php endif; ?>
