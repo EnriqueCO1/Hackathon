@@ -19,7 +19,7 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
 
 // Leaderboard: Most Followed
 $stmt = db()->query("
-    SELECT s.*, u.full_name as founder_name, s.followers_count
+    SELECT s.*, u.full_name as founder_name
     FROM startups s 
     JOIN users u ON s.founder_id = u.id 
     ORDER BY s.followers_count DESC 
@@ -39,7 +39,7 @@ $mostFunded = $stmt->fetchAll();
 
 // General Browse
 $q = $_GET['q'] ?? '';
-$where = "onboarding_completed = 1";
+$where = "u.onboarding_completed = 1";
 $params = [];
 if ($q) {
     $where .= " AND (s.name LIKE ? OR s.description LIKE ? OR s.industry LIKE ?)";
@@ -49,7 +49,7 @@ if ($q) {
 }
 
 $stmt = db()->prepare("
-    SELECT s.*, u.full_name as founder_name 
+    SELECT s.*, u.full_name as founder_name
     FROM startups s 
     JOIN users u ON s.founder_id = u.id 
     WHERE $where 
@@ -187,7 +187,9 @@ $browseStartups = $stmt->fetchAll();
                     <?= htmlspecialchars(substr($s['description'], 0, 100)) ?>...
                 </p>
                 <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <span class="badge" style="font-size: 10px;"><?= ucfirst($s['industry']) ?></span>
+                    <?php if (!empty($s['industry'])): ?>
+                        <span class="badge" style="font-size: 10px;"><?= htmlspecialchars($s['industry']) ?></span>
+                    <?php endif; ?>
                     <span style="font-weight: 700; color: var(--accent-blue);">£<?= number_format($s['funding_raised']) ?></span>
                 </div>
             </div>

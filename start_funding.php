@@ -34,10 +34,11 @@ if ($startup_id > 0) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $name = trim($_POST['name'] ?? '');
     $description = trim($_POST['description'] ?? '');
+    $industry = trim($_POST['industry'] ?? '');
     $target = (float)($_POST['funding_target'] ?? 0);
     $status = $_POST['status'] ?? 'public';
 
-    if ((!$existingStartup && empty($name)) || (!$existingStartup && empty($description)) || $target < 50) {
+    if ((!$existingStartup && (empty($name) || empty($description) || empty($industry))) || $target < 50) {
         $error = "Please fill in all required fields. Minimum target is £50.";
     } else {
         db()->beginTransaction();
@@ -49,8 +50,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $final_id = $existingStartup['id'];
             } else {
                 // 1. Insert startup
-                $stmt = db()->prepare("INSERT INTO startups (name, description, founder_id, funding_target, status) VALUES (?, ?, ?, ?, ?)");
-                $stmt->execute([$name, $description, $_SESSION['user_id'], $target, $status]);
+                $stmt = db()->prepare("INSERT INTO startups (name, description, industry, founder_id, funding_target, status) VALUES (?, ?, ?, ?, ?, ?)");
+                $stmt->execute([$name, $description, $industry, $_SESSION['user_id'], $target, $status]);
                 $new_startup_id = db()->lastInsertId();
                 
                 // 2. Insert initial funding round
@@ -105,6 +106,20 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
                 <div style="margin-bottom: 15px;">
                     <label style="display: block; margin-bottom: 8px; font-size: 14px; font-weight: 500;">Startup Name</label>
                     <input type="text" name="name" required style="width: 100%; padding: 12px; border-radius: 12px; background: var(--surface-color); border: 1px solid var(--border-color); color: #fff;">
+                </div>
+                <div style="margin-bottom: 15px;">
+                    <label style="display: block; margin-bottom: 8px; font-size: 14px; font-weight: 500;">Industry</label>
+                    <select name="industry" required style="width: 100%; padding: 12px; border-radius: 12px; background: var(--surface-color); border: 1px solid var(--border-color); color: #fff;">
+                        <option value="">Select Industry</option>
+                        <option value="Fintech">Fintech</option>
+                        <option value="Healthtech">Healthtech</option>
+                        <option value="Edtech">Edtech</option>
+                        <option value="E-commerce">E-commerce</option>
+                        <option value="SaaS">SaaS</option>
+                        <option value="Clean Energy">Clean Energy</option>
+                        <option value="AI & Robotics">AI & Robotics</option>
+                        <option value="Other">Other</option>
+                    </select>
                 </div>
                 <div style="margin-bottom: 15px;">
                     <label style="display: block; margin-bottom: 8px; font-size: 14px; font-weight: 500;">Description</label>

@@ -31,10 +31,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     if ($_POST['action'] === 'follow') {
         $stmt = db()->prepare("INSERT IGNORE INTO startup_followers (user_id, startup_id) VALUES (?, ?)");
         $stmt->execute([$user_id, $startup_id]);
+        if ($stmt->rowCount() > 0) {
+            $stmt = db()->prepare("UPDATE startups SET followers_count = followers_count + 1 WHERE id = ?");
+            $stmt->execute([$startup_id]);
+        }
         $success = "You are now following " . $startup['name'] . "!";
     } elseif ($_POST['action'] === 'unfollow') {
         $stmt = db()->prepare("DELETE FROM startup_followers WHERE user_id = ? AND startup_id = ?");
         $stmt->execute([$user_id, $startup_id]);
+        if ($stmt->rowCount() > 0) {
+            $stmt = db()->prepare("UPDATE startups SET followers_count = GREATEST(0, followers_count - 1) WHERE id = ?");
+            $stmt->execute([$startup_id]);
+        }
         $success = "You have unfollowed " . $startup['name'] . ".";
     } elseif ($_POST['action'] === 'invest' && $user['role'] === 'investor') {
         $amount = (float)($_POST['amount'] ?? 0);
