@@ -259,17 +259,18 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
         <nav class="nav-links">
             <?php if ($user['role'] === 'founder'): ?>
                 <a href="startups.php">My Startups</a>
-                <a href="discover.php">Find Partners</a>
+                <a href="partners.php">Find Partners</a>
             <?php else: ?>
                 <a href="startups.php">Browse Startups</a>
                 <a href="portfolio.php">Portfolio</a>
             <?php endif; ?>
+            <a href="discover.php">Discovery Hub</a>
             <a href="messages.php">Messages</a>
             <a href="notifications.php">Notifications</a>
         </nav>
         <div style="display: flex; align-items: center; gap: 15px;">
             <a href="dashboard.php" style="color: var(--text-secondary);"><i class="fas fa-th-large"></i></a>
-            <a href="logout.php" class="btn btn-secondary" style="padding: 8px 16px;">Log Out</a>
+            <a href="logout.php" class="btn btn-secondary" style="padding: 8px 16px; font-size: 13px;">Log Out</a>
         </div>
     </div>
 </header>
@@ -285,7 +286,7 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
     <div style="display: grid; grid-template-columns: 2fr 1.2fr; gap: 40px;">
         <div>
             <div style="display: flex; align-items: center; gap: 20px; margin-bottom: 30px;">
-                <div style="width: 80px; height: 80px; background: linear-gradient(135deg, var(--primary), var(--accent)); border-radius: 20px; display: flex; align-items: center; justify-content: center; color: white; font-size: 32px; font-weight: 700;">
+                <div style="width: 80px; height: 80px; background: var(--gradient-primary); border-radius: 20px; display: flex; align-items: center; justify-content: center; color: white; font-size: 32px; font-weight: 700;">
                     <?= substr($startup['name'], 0, 1) ?>
                 </div>
                 <div style="flex: 1;">
@@ -323,17 +324,17 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
                 </div>
 
                 <?php if ($user['role'] === 'founder' && $startup['founder_id'] == $user_id): ?>
-                    <div id="postUpdateForm" style="display: none; background: #f8fafc; padding: 25px; border-radius: 15px; margin-bottom: 30px;">
+                    <div id="postUpdateForm" style="display: none; background: rgba(255,255,255,0.02); padding: 25px; border-radius: 15px; margin-bottom: 30px; border: 1px solid var(--border-color);">
                         <h4 style="margin-top: 0;">New Progress Report</h4>
                         <form method="POST">
                             <input type="hidden" name="action" value="post_update">
                             <div class="form-group" style="margin-bottom: 15px;">
                                 <label>Title</label>
-                                <input type="text" name="update_title" class="form-control" placeholder="e.g. Prototype Finished!" required>
+                                <input type="text" name="update_title" class="form-control" placeholder="e.g. Prototype Finished!" required style="background: var(--surface-color); color: #fff; border: 1px solid var(--border-color);">
                             </div>
                             <div class="form-group" style="margin-bottom: 15px;">
                                 <label>What's happening?</label>
-                                <textarea name="update_content" class="form-control" rows="5" placeholder="Share your progress with backers and followers..." required></textarea>
+                                <textarea name="update_content" class="form-control" rows="5" placeholder="Share your progress with backers and followers..." required style="background: var(--surface-color); color: #fff; border: 1px solid var(--border-color);"></textarea>
                             </div>
                             <button type="submit" class="btn btn-primary">Post & Notify Everyone</button>
                             <button type="button" class="btn btn-secondary" onclick="document.getElementById('postUpdateForm').style.display='none'">Cancel</button>
@@ -351,7 +352,7 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
                     <p style="color: var(--text-secondary); font-style: italic;">No updates have been posted yet.</p>
                 <?php else: ?>
                     <?php foreach ($updates as $upd): ?>
-                        <div style="border-bottom: 1px solid #eee; padding-bottom: 25px; margin-bottom: 25px;">
+                        <div style="border-bottom: 1px solid var(--border-color); padding-bottom: 25px; margin-bottom: 25px;">
                             <h4 style="margin: 0 0 10px 0;"><?= htmlspecialchars($upd['title']) ?></h4>
                             <div style="font-size: 13px; color: var(--text-secondary); margin-bottom: 15px;">
                                 <i class="fas fa-clock"></i> Posted on <?= date('M d, Y', strtotime($upd['created_at'])) ?>
@@ -363,13 +364,15 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
             </section>
 
             <?php if ($activeRound): ?>
-                <section class="card" style="border-left: 5px solid var(--primary);">
+                <section class="card" style="border-left: 5px solid var(--accent-blue);">
                     <h3 style="margin-top: 0;">Active Funding Round</h3>
-                    <div class="progress-container" style="margin: 20px 0;">
+                    <div style="margin: 20px 0;">
                         <?php 
                         $percent = ($activeRound['funding_goal'] > 0) ? min(100, ($activeRound['funding_raised'] / $activeRound['funding_goal']) * 100) : 0;
                         ?>
-                        <div class="progress-bar" style="width: <?= $percent ?>%"></div>
+                        <div style="width: 100%; height: 10px; background: var(--border-color); border-radius: 5px; overflow: hidden;">
+                            <div style="width: <?= $percent ?>%; height: 100%; background: var(--gradient-primary);"></div>
+                        </div>
                     </div>
                     <div style="display: flex; justify-content: space-between; font-weight: 600; margin-bottom: 20px;">
                         <span style="font-size: 24px;">£<?= number_format($activeRound['funding_raised']) ?> raised</span>
@@ -386,15 +389,15 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
                             <form method="POST" onsubmit="return confirm('CANCEL this round? All investors in this specific round will be automatically refunded. This cannot be undone.');">
                                 <input type="hidden" name="action" value="cancel_round">
                                 <input type="hidden" name="round_id" value="<?= $activeRound['id'] ?>">
-                                <button type="submit" class="btn btn-outline" style="color: #dc3545; border-color: #dc3545;">Cancel Round & Refund</button>
+                                <button type="submit" class="btn btn-outline" style="color: #ff3b30; border-color: #ff3b30;">Cancel Round & Refund</button>
                             </form>
                         </div>
                     <?php elseif ($user['role'] === 'investor'): ?>
-                        <form method="POST" style="background: #f8fafc; padding: 25px; border-radius: 15px; margin-top: 20px;">
+                        <form method="POST" style="background: rgba(255,255,255,0.02); padding: 25px; border-radius: 15px; margin-top: 20px; border: 1px solid var(--border-color);">
                             <input type="hidden" name="action" value="invest">
                             <label style="display: block; margin-bottom: 10px; font-weight: 600;">Investment Amount (£)</label>
                             <div style="display: flex; gap: 10px;">
-                                <input type="number" name="amount" min="50" step="10" value="100" class="form-control" style="flex: 1;">
+                                <input type="number" name="amount" min="50" step="10" value="100" class="form-control" style="flex: 1; background: var(--surface-color); color: #fff; border: 1px solid var(--border-color);">
                                 <button type="submit" class="btn btn-primary">Back this Venture</button>
                             </div>
                             <p style="margin-top: 10px; font-size: 14px; color: var(--text-secondary);">Minimum investment is £50. Your support helps students grow.</p>
@@ -402,7 +405,7 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
                     <?php endif; ?>
                 </section>
             <?php else: ?>
-                <section class="card" style="background: #f8fafc; text-align: center; padding: 40px;">
+                <section class="card" style="background: rgba(255,255,255,0.02); text-align: center; padding: 40px; border: 1px dashed var(--border-color);">
                     <div style="font-size: 48px; color: var(--text-secondary); margin-bottom: 20px;"><i class="fas fa-lock"></i></div>
                     <h3>No Active Funding Round</h3>
                     <p style="color: var(--text-secondary);">This startup is not currently raising funds, or the previous round has closed.</p>
@@ -410,13 +413,13 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
                     <?php if ($user['role'] === 'founder' && $startup['founder_id'] == $user_id): ?>
                         <button class="btn btn-primary" style="margin-top: 20px;" onclick="document.getElementById('newRoundForm').style.display='block'">Launch New Funding Round</button>
                         
-                        <div id="newRoundForm" style="display: none; margin-top: 30px; text-align: left; background: white; padding: 25px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.05);">
+                        <div id="newRoundForm" style="display: none; margin-top: 30px; text-align: left; background: var(--surface-color); padding: 25px; border-radius: 15px; border: 1px solid var(--border-color);">
                             <h4>Round Details</h4>
                             <form method="POST">
                                 <input type="hidden" name="action" value="start_new_round">
                                 <div class="form-group" style="margin-bottom: 20px;">
                                     <label>New Funding Target (£)</label>
-                                    <input type="number" name="new_target" min="50" step="50" class="form-control" placeholder="e.g. 5000" required>
+                                    <input type="number" name="new_target" min="50" step="50" class="form-control" placeholder="e.g. 5000" required style="background: var(--bg-color); color: #fff; border: 1px solid var(--border-color);">
                                 </div>
                                 <button type="submit" class="btn btn-primary">Start Round</button>
                                 <button type="button" class="btn btn-secondary" onclick="document.getElementById('newRoundForm').style.display='none'">Cancel</button>
@@ -431,8 +434,8 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
             <section class="card" style="margin-bottom: 30px;">
                 <h3 style="margin-top: 0; margin-bottom: 20px;">Venture Stats</h3>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
-                    <div style="background: #f8fafc; padding: 15px; border-radius: 12px; text-align: center;">
-                        <div style="color: var(--text-secondary); font-size: 13px; text-transform: uppercase; margin-bottom: 5px;">Backers</div>
+                    <div style="background: rgba(255,255,255,0.02); padding: 15px; border-radius: 12px; text-align: center; border: 1px solid var(--border-color);">
+                        <div style="color: var(--text-secondary); font-size: 11px; text-transform: uppercase; margin-bottom: 5px; font-weight: 700;">Backers</div>
                         <?php
                         $stmt = db()->prepare("SELECT COUNT(DISTINCT investor_id) FROM investments WHERE startup_id = ? AND status = 'approved'");
                         $stmt->execute([$startup_id]);
@@ -440,8 +443,8 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
                         ?>
                         <div style="font-size: 20px; font-weight: 700;"><?= $backerCount ?></div>
                     </div>
-                    <div style="background: #f8fafc; padding: 15px; border-radius: 12px; text-align: center;">
-                        <div style="color: var(--text-secondary); font-size: 13px; text-transform: uppercase; margin-bottom: 5px;">Followers</div>
+                    <div style="background: rgba(255,255,255,0.02); padding: 15px; border-radius: 12px; text-align: center; border: 1px solid var(--border-color);">
+                        <div style="color: var(--text-secondary); font-size: 11px; text-transform: uppercase; margin-bottom: 5px; font-weight: 700;">Followers</div>
                         <?php
                         $stmt = db()->prepare("SELECT COUNT(*) FROM startup_followers WHERE startup_id = ?");
                         $stmt->execute([$startup_id]);
@@ -461,11 +464,11 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
                 ?>
                 <?php if ($founder): ?>
                     <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 20px;">
-                        <div style="width: 50px; height: 50px; border-radius: 50%; background: #eee; overflow: hidden;">
+                        <div style="width: 50px; height: 50px; border-radius: 50%; background: var(--surface-color); overflow: hidden;">
                             <?php if ($founder['profile_photo']): ?>
                                 <img src="<?= htmlspecialchars($founder['profile_photo']) ?>" style="width: 100%; height: 100%; object-fit: cover;">
                             <?php else: ?>
-                                <div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: var(--primary); color: white;">
+                                <div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: var(--gradient-primary); color: white;">
                                     <?= substr($founder['full_name'], 0, 1) ?>
                                 </div>
                             <?php endif; ?>
@@ -477,7 +480,7 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
                             </div>
                         </div>
                     </div>
-                    <a href="messages.php?user_id=<?= $founder['id'] ?>" class="btn btn-outline" style="width: 100%; text-align: center; display: block;">Send Message</a>
+                    <a href="messages.php?user_id=<?= $founder['id'] ?>" class="btn btn-outline" style="width: 100%; text-align: center; display: block; border-radius: 12px; border: 1px solid var(--border-color);">Send Message</a>
                 <?php else: ?>
                     <div style="color: var(--text-secondary); font-style: italic;">Founder account deleted. Venture is community-managed.</div>
                 <?php endif; ?>
@@ -486,11 +489,28 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
     </div>
 </main>
 
-<footer style="margin-top: 50px; padding: 40px 0; border-top: 1px solid #eee; text-align: center; color: var(--text-secondary);">
-    <div class="container">
-        <p>&copy; <?= date('Y') ?> Gatsby — Built for Student Entrepreneurs.</p>
-    </div>
-</footer>
+<style>
+    header {
+        background: rgba(10, 10, 15, 0.8);
+        backdrop-filter: blur(20px);
+        border-bottom: 1px solid var(--border-color);
+        padding: 15px 0;
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+    }
+    .nav-links a {
+        color: var(--text-secondary);
+        text-decoration: none;
+        margin: 0 15px;
+        font-size: 14px;
+        font-weight: 500;
+        transition: color 0.2s;
+    }
+    .nav-links a:hover {
+        color: #fff;
+    }
+</style>
 
 </body>
 </html>

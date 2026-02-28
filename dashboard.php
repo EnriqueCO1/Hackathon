@@ -68,7 +68,6 @@ $myStartups = [];
 $myInvestments = [];
 
 if ($user['role'] === 'founder') {
-    // Fetch startups and their active round if any
     $stmt = db()->prepare("
         SELECT s.*, fr.funding_goal as active_goal, fr.funding_raised as active_raised, fr.status as round_status 
         FROM startups s 
@@ -122,12 +121,12 @@ function number_get_formatted($num) {
         <nav class="nav-links">
             <?php if ($user['role'] === 'founder'): ?>
                 <a href="startups.php">My Startups</a>
-                <a href="discover.php">Find Partners</a>
+                <a href="partners.php">Find Partners</a>
             <?php else: ?>
-                <a href="discover.php">Discovery</a>
                 <a href="startups.php">Browse Startups</a>
                 <a href="portfolio.php">Portfolio</a>
             <?php endif; ?>
+            <a href="discover.php">Discovery Hub</a>
             <a href="messages.php">Messages</a>
             <a href="notifications.php">Notifications</a>
         </nav>
@@ -139,6 +138,11 @@ function number_get_formatted($num) {
 </header>
 
 <main class="container" style="padding-top: 50px; padding-bottom: 50px;">
+    <div class="hero-bg">
+        <div class="hero-blob" style="top: 10%; left: -10%;"></div>
+        <div class="hero-blob" style="bottom: 10%; right: -10%; width: 400px; height: 400px; background: radial-gradient(circle, rgba(138, 43, 226, 0.1) 0%, rgba(0, 242, 255, 0.1) 100%);"></div>
+    </div>
+
     <h1>Welcome, <?= htmlspecialchars(explode(' ', $user['full_name'])[0]) ?>!</h1>
     <p style="color: var(--text-secondary); margin-bottom: 40px;">Manage your projects and network from one place.</p>
 
@@ -253,7 +257,7 @@ function number_get_formatted($num) {
                     <div style="display: flex; flex-wrap: wrap; gap: 8px;">
                         <?php 
                         $skills = explode(',', $user['skills'] ?? '');
-                        foreach (array_slice($skills, 0, 3) as $skill): if(empty($skill)) continue; ?>
+                        foreach (array_slice($skills, 0, 3) as $skill): if(empty(trim($skill))) continue; ?>
                             <span style="font-size: 11px; padding: 4px 10px; background: rgba(255,255,255,0.05); border-radius: 20px; border: 1px solid var(--border-color);"><?= htmlspecialchars(trim($skill)) ?></span>
                         <?php endforeach; ?>
                     </div>
@@ -261,11 +265,13 @@ function number_get_formatted($num) {
             </div>
 
             <div class="card" style="background: var(--gradient-primary); color: #fff; border: none; margin-bottom: 30px;">
-                <h3 style="color: #fff; margin-bottom: 10px;"><?= $user['role'] === 'founder' ? 'Find Partners' : 'Trending Startups' ?></h3>
+                <h3 style="color: #fff; margin-bottom: 10px;"><?= $user['role'] === 'founder' ? 'Find My Co-Founder' : 'Discovery Hub' ?></h3>
                 <p style="font-size: 14px; opacity: 0.9; margin-bottom: 20px;">
-                    <?= $user['role'] === 'founder' ? 'Ready to find your perfect co-founder? Start swiping through profiles.' : 'Check out the most followed and funded startups this week!' ?>
+                    <?= $user['role'] === 'founder' ? 'Ready to find your perfect partner? Start matching with other student founders.' : 'Check out the most followed and funded startups this week!' ?>
                 </p>
-                <a href="discover.php" class="btn" style="width: 100%; background: #fff; color: var(--accent-blue); font-weight: 700; text-align: center; display: block; text-decoration: none;">Explore Discovery Hub</a>
+                <a href="<?= $user['role'] === 'founder' ? 'partners.php' : 'discover.php' ?>" class="btn" style="width: 100%; background: #fff; color: var(--accent-blue); font-weight: 700; text-align: center; display: block; text-decoration: none;">
+                    <?= $user['role'] === 'founder' ? 'Launch Partner Matching' : 'Explore Discovery Hub' ?>
+                </a>
             </div>
 
             <div class="card" style="background: rgba(255,255,255,0.05); color: #fff; border: 1px solid var(--border-color);">
@@ -279,9 +285,8 @@ function number_get_formatted($num) {
 
 <style>
     header {
-        background: rgba(10, 10, 10, 0.8);
+        background: rgba(10, 10, 15, 0.8);
         backdrop-filter: blur(20px);
-        -webkit-backdrop-filter: blur(20px);
         border-bottom: 1px solid var(--border-color);
         padding: 15px 0;
         position: sticky;

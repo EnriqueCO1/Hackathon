@@ -112,23 +112,27 @@ if ($user['role'] === 'founder') {
         <nav class="nav-links">
             <?php if ($user['role'] === 'founder'): ?>
                 <a href="startups.php" class="active">My Startups</a>
-                <a href="discover.php">Find Partners</a>
+                <a href="partners.php">Find Partners</a>
             <?php else: ?>
-                <a href="discover.php">Discovery</a>
                 <a href="startups.php" class="active">Browse Startups</a>
                 <a href="portfolio.php">Portfolio</a>
             <?php endif; ?>
+            <a href="discover.php">Discovery Hub</a>
             <a href="messages.php">Messages</a>
             <a href="notifications.php">Notifications</a>
         </nav>
         <div style="display: flex; align-items: center; gap: 15px;">
             <a href="dashboard.php" style="color: var(--text-secondary);"><i class="fas fa-th-large"></i></a>
-            <a href="logout.php" class="btn btn-secondary" style="padding: 8px 16px;">Log Out</a>
+            <a href="logout.php" class="btn btn-secondary" style="padding: 8px 16px; font-size: 13px;">Log Out</a>
         </div>
     </div>
 </header>
 
-<main class="container" style="padding-top: 50px;">
+<main class="container" style="padding-top: 50px; padding-bottom: 50px;">
+    <div class="hero-bg">
+        <div class="hero-blob" style="top: 10%; right: -10%;"></div>
+    </div>
+
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 40px;">
         <div>
             <h1><?= $user['role'] === 'founder' ? 'My Startups' : 'Student Startups' ?></h1>
@@ -173,7 +177,7 @@ if ($user['role'] === 'founder') {
                             <?= $startup['round_status'] === 'Active' ? 'Active Round' : 'No Active Round' ?>
                         </span>
                     </div>
-                    <p style="font-size: 14px; color: var(--text-secondary); margin-bottom: 25px; line-height: 1.6;">
+                    <p style="font-size: 14px; color: var(--text-secondary); margin-bottom: 25px; line-height: 1.6; height: 42px; overflow: hidden;">
                         <?= htmlspecialchars(substr($startup['description'], 0, 120)) ?>...
                     </p>
                     <div style="margin-bottom: 20px;">
@@ -204,7 +208,7 @@ if ($user['role'] === 'founder') {
 
 <style>
     header {
-        background: rgba(10, 10, 10, 0.8);
+        background: rgba(10, 10, 15, 0.8);
         backdrop-filter: blur(20px);
         border-bottom: 1px solid var(--border-color);
         padding: 15px 0;
