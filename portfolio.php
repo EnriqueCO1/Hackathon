@@ -71,7 +71,7 @@ foreach ($myInvestments as $inv) {
 <header>
     <div class="container" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
         <a href="dashboard.php" class="logo-container">
-            <img src="assets/images/logo.svg" alt="<?= htmlspecialchars($platformName) ?> Logo" class="logo-img">
+            <img src="assets/images/logo.svg?v=<?php echo time(); ?>" alt="<?= htmlspecialchars($platformName) ?> Logo" class="logo-img">
             <span class="logo-text"><?= htmlspecialchars($platformName) ?></span>
         </a>
         <nav class="nav-links">
@@ -191,7 +191,7 @@ foreach ($myInvestments as $inv) {
 <footer style="margin-top: 80px; padding: 60px 0; border-top: 1px solid var(--border-color); background: rgba(0,0,0,0.2);">
     <div class="container" style="text-align: center;">
         <div class="logo-container" style="justify-content: center; margin-bottom: 25px;">
-            <img src="assets/images/logo.svg" alt="<?= htmlspecialchars($platformName) ?> Logo" class="logo-img" style="width: 30px; height: 30px;">
+            <img src="assets/images/logo.svg?v=<?php echo time(); ?>" alt="<?= htmlspecialchars($platformName) ?> Logo" class="logo-img" style="width: 30px; height: 30px;">
             <span class="logo-text" style="font-size: 20px;"><?= htmlspecialchars($platformName) ?></span>
         </div>
         <p style="color: var(--text-secondary); font-size: 14px;">&copy; <?= date('Y') ?> <?= htmlspecialchars($platformName) ?>. All rights reserved.</p>

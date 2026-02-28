@@ -142,7 +142,7 @@ if (!$search) { usort($browseCandidates, function($a, $b) { return $b['score'] <
 <header>
     <div class="container" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
         <a href="dashboard.php" class="logo-container">
-            <img src="assets/images/logo.svg" alt="<?= htmlspecialchars($platformName) ?> Logo" class="logo-img">
+            <img src="assets/images/logo.svg?v=<?php echo time(); ?>" alt="<?= htmlspecialchars($platformName) ?> Logo" class="logo-img">
             <span class="logo-text"><?= htmlspecialchars($platformName) ?></span>
         </a>
         <nav class="nav-links">

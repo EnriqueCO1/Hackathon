@@ -28,7 +28,7 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
 <header>
     <div class="container" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
         <a href="index.php" class="logo-container">
-            <img src="assets/images/logo.svg" alt="<?= htmlspecialchars($platformName) ?> Logo" class="logo-img">
+            <img src="assets/images/logo.svg?v=<?php echo time(); ?>" alt="<?= htmlspecialchars($platformName) ?> Logo" class="logo-img">
             <span class="logo-text"><?= htmlspecialchars($platformName) ?></span>
         </a>
         <nav class="nav-links">
@@ -102,7 +102,7 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
 <footer>
     <div class="container">
         <div class="logo-container" style="justify-content: center; margin-bottom: 40px;">
-            <img src="assets/images/logo.svg" alt="<?= htmlspecialchars($platformName) ?> Logo" style="width: 48px; height: 48px;">
+            <img src="assets/images/logo.svg?v=<?php echo time(); ?>" alt="<?= htmlspecialchars($platformName) ?> Logo" style="width: 48px; height: 48px;">
             <span class="logo-text" style="font-size: 32px;"><?= htmlspecialchars($platformName) ?></span>
         </div>
         <div class="footer-links">
