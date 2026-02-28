@@ -7,6 +7,16 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'investor') {
 
 require_once __DIR__ . '/db/config.php';
 
+// Check if already completed
+$stmt = db()->prepare("SELECT onboarding_completed FROM users WHERE id = ?");
+$stmt->execute([$_SESSION['user_id']]);
+$user = $stmt->fetch();
+
+if ($user['onboarding_completed']) {
+    header("Location: dashboard.php");
+    exit;
+}
+
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -17,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (empty($bio) || empty($interests) || empty($investment_appetite)) {
         $error = "Please fill in all required fields.";
     } else {
-        $stmt = db()->prepare("UPDATE users SET bio = ?, interests = ?, investment_appetite = ? WHERE id = ?");
+        $stmt = db()->prepare("UPDATE users SET bio = ?, interests = ?, investment_appetite = ?, onboarding_completed = 1 WHERE id = ?");
         try {
             $stmt->execute([$bio, $interests, $investment_appetite, $_SESSION['user_id']]);
             header("Location: dashboard.php");
@@ -44,6 +54,7 @@ $interests_options = ['Tech', 'Sustainability', 'Healthcare', 'Fintech', 'Educat
 <body style="display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 40px 20px;">
 
 <div class="card" style="width: 100%; max-width: 600px;">
+    <div class="logo" style="text-align: center; margin-bottom: 20px;"><?= htmlspecialchars($platformName) ?></div>
     <h2 style="margin-bottom: 10px;">Create Your Investor Profile</h2>
     <p style="color: var(--text-secondary); margin-bottom: 30px;">Tell us about your investment preferences.</p>
 
@@ -55,12 +66,12 @@ $interests_options = ['Tech', 'Sustainability', 'Healthcare', 'Fintech', 'Educat
 
     <form method="POST">
         <div style="margin-bottom: 25px;">
-            <label style="display: block; margin-bottom: 8px; font-size: 14px; font-weight: 500;">Short Bio (Max 150 characters)</label>
-            <textarea name="bio" required maxlength="150" style="width: 100%; padding: 12px; border-radius: 12px; background: var(--surface-color); border: 1px solid var(--border-color); color: #fff; height: 100px; resize: none;"></textarea>
+            <label style="display: block; margin-bottom: 8px; font-size: 14px; font-weight: 500;">Investment Bio (Max 250 characters)</label>
+            <textarea name="bio" required maxlength="250" style="width: 100%; padding: 12px; border-radius: 12px; background: var(--surface-color); border: 1px solid var(--border-color); color: #fff; height: 120px; resize: none;" placeholder="E.g. Angel investor focused on climate tech and early-stage SaaS..."></textarea>
         </div>
 
         <div style="margin-bottom: 25px;">
-            <label style="display: block; margin-bottom: 8px; font-size: 14px; font-weight: 500;">Areas of Interest</label>
+            <label style="display: block; margin-bottom: 8px; font-size: 14px; font-weight: 500;">Industries of Interest</label>
             <div style="display: flex; flex-wrap: wrap; gap: 10px;">
                 <?php foreach ($interests_options as $option): ?>
                     <label style="cursor: pointer;">
@@ -74,11 +85,11 @@ $interests_options = ['Tech', 'Sustainability', 'Healthcare', 'Fintech', 'Educat
         </div>
 
         <div style="margin-bottom: 30px;">
-            <label style="display: block; margin-bottom: 8px; font-size: 14px; font-weight: 500;">Investment Appetite (e.g., £50 - £1,000)</label>
-            <input type="text" name="investment_appetite" required style="width: 100%; padding: 12px; border-radius: 12px; background: var(--surface-color); border: 1px solid var(--border-color); color: #fff;" placeholder="£100 - £500 per startup">
+            <label style="display: block; margin-bottom: 8px; font-size: 14px; font-weight: 500;">Investment Appetite (Avg. check size)</label>
+            <input type="text" name="investment_appetite" required style="width: 100%; padding: 12px; border-radius: 12px; background: var(--surface-color); border: 1px solid var(--border-color); color: #fff;" placeholder="e.g. £500 - £5,000 per startup">
         </div>
 
-        <button type="submit" class="btn btn-primary" style="width: 100%; padding: 15px;">Complete Profile</button>
+        <button type="submit" class="btn btn-primary" style="width: 100%; padding: 15px;">Complete Investor Profile</button>
     </form>
 </div>
 

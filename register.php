@@ -5,6 +5,23 @@ require_once __DIR__ . '/mail/MailService.php';
 $error = '';
 $success = '';
 
+function isUniversityEmail($email) {
+    $parts = explode('@', $email);
+    if (count($parts) !== 2) return false;
+    $domain = strtolower($parts[1]);
+    
+    // Whitelist for university domains
+    $university_suffixes = ['.edu', '.ac.uk', '.edu.cn', '.edu.au', '.edu.in', '.edu.pk', '.edu.br', '.ac.jp', '.ac.kr', '.edu.za', '.ac.il', '.edu.mx', '.edu.ar', '.edu.co', '.edu.ph', '.edu.my', '.edu.sg'];
+    
+    foreach ($university_suffixes as $suffix) {
+        if (str_ends_with($domain, $suffix)) {
+            return true;
+        }
+    }
+    
+    return false;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $full_name = trim($_POST['full_name'] ?? '');
     $email = trim($_POST['email'] ?? '');
@@ -18,6 +35,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = "All fields are required.";
     } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $error = "Invalid email format.";
+    } elseif ($role === 'founder' && !isUniversityEmail($email)) {
+        $error = "Founders must use a valid university email address (e.g. .edu, .ac.uk).";
     } elseif ($graduation_year < 1900 || $graduation_year > 2100) {
         $error = "Invalid graduation year.";
     } else {
@@ -32,14 +51,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $hashed_password = password_hash($password, PASSWORD_DEFAULT);
 
             // Insert user
-            $stmt = db()->prepare("INSERT INTO users (full_name, email, password, role, university, graduation_year, verification_code) VALUES (?, ?, ?, ?, ?, ?, ?)");
+            $stmt = db()->prepare("INSERT INTO users (full_name, email, password, role, university, graduation_year, verification_code, verified) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
             try {
-                $stmt->execute([$full_name, $email, $hashed_password, $role, $university, $graduation_year, $verification_code]);
-                $success = "Registration successful! Please check your email to verify your account.";
+                // Investors are verified by default as they don't need student verification
+                $is_verified = ($role === 'investor') ? 1 : 0;
+                $stmt->execute([$full_name, $email, $hashed_password, $role, $university, $graduation_year, $verification_code, $is_verified]);
                 
-                // Send verification email
-                // MailService::sendMail($email, "Verify your account", "Your verification code is: $verification_code", "Your verification code is: $verification_code");
-                // For now, we'll just show the success message.
+                if ($role === 'founder') {
+                    $success = "Registration successful! A verification link has been sent to $email. Please verify your account before logging in.";
+                    
+                    // Send verification email
+                    $baseUrl = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http") . "://" . $_SERVER['HTTP_HOST'];
+                    $verifyUrl = "$baseUrl/verify.php?code=$verification_code";
+                    $subject = "Verify your " . PLATFORM_NAME . " account";
+                    $html = "<h1>Welcome to " . PLATFORM_NAME . "!</h1><p>Please click the link below to verify your student status:</p><p><a href='$verifyUrl'>$verifyUrl</a></p>";
+                    $text = "Welcome to " . PLATFORM_NAME . "!\n\nPlease visit the following URL to verify your account:\n$verifyUrl";
+                    
+                    MailService::sendMail($email, $subject, $html, $text);
+                } else {
+                    $success = "Registration successful! You can now log in to your investor account.";
+                }
             } catch (PDOException $e) {
                 $error = "Database error: " . $e->getMessage();
             }
@@ -86,7 +117,7 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
             <div style="margin-bottom: 15px;">
                 <label style="display: block; margin-bottom: 8px; font-size: 14px; font-weight: 500;">University Email</label>
                 <input type="email" name="email" required style="width: 100%; padding: 12px; border-radius: 12px; background: var(--surface-color); border: 1px solid var(--border-color); color: #fff;" placeholder="you@university.ac.uk">
-                <span style="font-size: 12px; color: var(--text-secondary); margin-top: 4px; display: block;">Only university/graduate emails accepted.</span>
+                <span id="founder-hint" style="font-size: 12px; color: var(--text-secondary); margin-top: 4px; display: block;">Only university/graduate emails (.edu, etc.) accepted for founders.</span>
             </div>
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
                 <div>
@@ -106,13 +137,13 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
                 <label style="display: block; margin-bottom: 8px; font-size: 14px; font-weight: 500;">I want to be a:</label>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
                     <label style="display: block; cursor: pointer;">
-                        <input type="radio" name="role" value="founder" required style="display: none;" class="role-radio">
+                        <input type="radio" name="role" value="founder" required style="display: none;" class="role-radio" onchange="toggleHint()">
                         <div class="role-box" style="padding: 15px; border: 1px solid var(--border-color); border-radius: 12px; text-align: center; transition: all 0.2s;">
                             Founder
                         </div>
                     </label>
                     <label style="display: block; cursor: pointer;">
-                        <input type="radio" name="role" value="investor" required style="display: none;" class="role-radio">
+                        <input type="radio" name="role" value="investor" required style="display: none;" class="role-radio" onchange="toggleHint()">
                         <div class="role-box" style="padding: 15px; border: 1px solid var(--border-color); border-radius: 12px; text-align: center; transition: all 0.2s;">
                             Investor
                         </div>
@@ -124,6 +155,13 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
         </form>
     <?php endif; ?>
 </div>
+
+<script>
+    function toggleHint() {
+        const isFounder = document.querySelector('input[name="role"]:checked').value === 'founder';
+        document.getElementById('founder-hint').style.display = isFounder ? 'block' : 'none';
+    }
+</script>
 
 <style>
     .role-radio:checked + .role-box {
