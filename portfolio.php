@@ -1,21 +1,27 @@
 <?php
+require_once 'db/config.php';
 session_start();
-if (!isset($_SESSION['user_id'])) {
-    header("Location: login.php");
-    exit;
-}
 
-require_once __DIR__ . '/db/config.php';
+$user_id = $_SESSION['user_id'] ?? null;
+if (!$user_id) { header('Location: login.php'); exit; }
 
 $stmt = db()->prepare("SELECT * FROM users WHERE id = ?");
-$stmt->execute([$_SESSION['user_id']]);
+$stmt->execute([$user_id]);
 $user = $stmt->fetch();
+if (!$user) { header('Location: login.php'); exit; }
+
+if ($user['role'] !== 'investor') { header('Location: dashboard.php'); exit; }
 
 $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
 
-$myInvestments = [];
-$stmt = db()->prepare("SELECT i.*, s.name as startup_name, s.description as startup_desc FROM investments i JOIN startups s ON i.startup_id = s.id WHERE i.investor_id = ? ORDER BY i.created_at DESC");
-$stmt->execute([$_SESSION['user_id']]);
+$stmt = db()->prepare("
+    SELECT i.*, s.name as startup_name, s.description as startup_desc 
+    FROM investments i 
+    JOIN startups s ON i.startup_id = s.id 
+    WHERE i.investor_id = ? 
+    ORDER BY i.created_at DESC
+");
+$stmt->execute([$user_id]);
 $myInvestments = $stmt->fetchAll();
 
 $totalInvested = 0;
@@ -30,8 +36,10 @@ foreach ($myInvestments as $inv) {
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>My Portfolio — <?= htmlspecialchars($platformName) ?></title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <title>Investment Portfolio — <?= htmlspecialchars($platformName) ?></title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/custom.css?v=<?php echo time(); ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
@@ -48,11 +56,18 @@ foreach ($myInvestments as $inv) {
             <a href="portfolio.php" class="active">Portfolio</a>
             <a href="discover.php">Discovery Hub</a>
             <a href="messages.php">Messages</a>
-            <a href="notifications.php">Notifications</a>
         </nav>
         <div style="display: flex; align-items: center; gap: 15px;">
-            <a href="dashboard.php" style="color: var(--text-secondary);"><i class="fas fa-th-large"></i></a>
-            <a href="logout.php" class="btn btn-secondary" style="padding: 8px 16px; font-size: 13px;">Log Out</a>
+            <a href="notifications.php" style="color: var(--text-secondary); position: relative; font-size: 18px;">
+                <i class="fas fa-bell"></i>
+            </a>
+            <div style="display: flex; align-items: center; gap: 10px; padding: 5px 12px; background: rgba(255,255,255,0.05); border-radius: 50px; border: 1px solid var(--border-color);">
+                <div style="width: 24px; height: 24px; background: var(--gradient-primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #fff; font-weight: 800;">
+                    <?= substr($user['full_name'], 0, 1) ?>
+                </div>
+                <span style="font-size: 13px; font-weight: 600;"><?= htmlspecialchars(explode(' ', $user['full_name'])[0]) ?></span>
+            </div>
+            <a href="logout.php" class="btn btn-secondary" style="padding: 8px 16px; font-size: 12px; border-radius: 10px;">Log Out</a>
         </div>
     </div>
 </header>
@@ -90,7 +105,7 @@ foreach ($myInvestments as $inv) {
             </div>
         <?php else: ?>
             <?php foreach ($myInvestments as $inv): ?>
-                <div class="card" style="display: flex; justify-content: space-between; align-items: center; padding: 30px; transition: all 0.3s;" onclick="location.href='startup_details.php?id=<?= $inv['startup_id'] ?>'" style="cursor: pointer;">
+                <div class="card" style="display: flex; justify-content: space-between; align-items: center; padding: 30px; transition: all 0.3s; cursor: pointer;" onclick="location.href='startup_details.php?id=<?= $inv['startup_id'] ?>'">
                     <div style="display: flex; align-items: center; gap: 25px;">
                         <div style="width: 60px; height: 60px; background: var(--gradient-primary); border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 24px; color: #fff; font-weight: 800;">
                             <?= substr($inv['startup_name'], 0, 1) ?>
@@ -120,11 +135,16 @@ foreach ($myInvestments as $inv) {
     </div>
 </main>
 
-<style>
-    header { background: rgba(10, 10, 15, 0.8); backdrop-filter: blur(20px); border-bottom: 1px solid var(--border-color); padding: 15px 0; position: sticky; top: 0; z-index: 1000; }
-    .nav-links a { color: var(--text-secondary); text-decoration: none; margin: 0 15px; font-size: 14px; font-weight: 500; transition: color 0.2s; }
-    .nav-links a:hover, .nav-links a.active { color: #fff; }
-</style>
+<footer style="margin-top: 80px; padding: 60px 0; border-top: 1px solid var(--border-color); background: rgba(0,0,0,0.2);">
+    <div class="container" style="text-align: center;">
+        <div class="logo-container" style="justify-content: center; margin-bottom: 25px;">
+            <img src="assets/images/logo.svg" alt="<?= htmlspecialchars($platformName) ?> Logo" class="logo-img" style="width: 30px; height: 30px;">
+            <span class="logo-text" style="font-size: 20px;"><?= htmlspecialchars($platformName) ?></span>
+        </div>
+        <p style="color: var(--text-secondary); font-size: 14px;">&copy; <?= date('Y') ?> <?= htmlspecialchars($platformName) ?>. All rights reserved.</p>
+    </div>
+</footer>
 
+<script src="assets/js/main.js"></script>
 </body>
 </html>

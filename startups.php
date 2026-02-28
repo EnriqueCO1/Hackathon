@@ -1,46 +1,27 @@
 <?php
+require_once 'db/config.php';
 session_start();
-if (!isset($_SESSION['user_id'])) {
-    header("Location: login.php");
-    exit;
-}
 
-require_once __DIR__ . '/db/config.php';
+$user_id = $_SESSION['user_id'] ?? null;
+if (!$user_id) { header('Location: login.php'); exit; }
 
 $stmt = db()->prepare("SELECT * FROM users WHERE id = ?");
-$stmt->execute([$_SESSION['user_id']]);
+$stmt->execute([$user_id]);
 $user = $stmt->fetch();
+if (!$user) { header('Location: login.php'); exit; }
 
 $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
 
-// Identify Trending Startups (Top 3 in followers or funding)
-$trendingIds = [];
-
-// Top 3 Followed
-$stmt = db()->prepare("
-    SELECT s.id
-    FROM startups s
-    LEFT JOIN startup_followers sf ON s.id = sf.startup_id
-    GROUP BY s.id
-    ORDER BY COUNT(sf.id) DESC
-    LIMIT 3
-");
-$stmt->execute();
-$topFollowed = $stmt->fetchAll(PDO::FETCH_COLUMN);
-$trendingIds = array_merge($trendingIds, $topFollowed);
-
-// Top 3 Funded (Total)
+// Fetch Trending Startups based on total funding raised
 $stmt = db()->prepare("
     SELECT id
     FROM startups
     ORDER BY funding_raised DESC
-    LIMIT 3
+    LIMIT 10
 ");
 $stmt->execute();
-$topFunded = $stmt->fetchAll(PDO::FETCH_COLUMN);
-$trendingIds = array_unique(array_merge($trendingIds, $topFunded));
+$trendingIds = $stmt->fetchAll(PDO::FETCH_COLUMN);
 
-$myStartups = [];
 if ($user['role'] === 'founder') {
     $stmt = db()->prepare("
         SELECT s.*, fr.funding_goal as active_goal, fr.funding_raised as active_raised, fr.status as round_status 
@@ -49,17 +30,16 @@ if ($user['role'] === 'founder') {
         WHERE s.founder_id = ? 
         ORDER BY s.created_at DESC
     ");
-    $stmt->execute([$_SESSION['user_id']]);
+    $stmt->execute([$user_id]);
     $myStartups = $stmt->fetchAll();
 } else {
-    // Investors see all public startups and their active round if any
+    // Browse all startups for investors
     $stmt = db()->prepare("
-        SELECT s.*, u.full_name as founder_name, fr.funding_goal as active_goal, fr.funding_raised as active_raised, fr.status as round_status 
+        SELECT s.*, fr.funding_goal as active_goal, fr.funding_raised as active_raised, fr.status as round_status, u.full_name as founder_name
         FROM startups s 
-        LEFT JOIN users u ON s.founder_id = u.id 
         LEFT JOIN funding_rounds fr ON s.id = fr.startup_id AND fr.status = 'Active'
-        WHERE s.status = 'public' 
-        ORDER BY s.created_at DESC
+        LEFT JOIN users u ON s.founder_id = u.id
+        ORDER BY s.funding_raised DESC, s.created_at DESC
     ");
     $stmt->execute();
     $myStartups = $stmt->fetchAll();
@@ -70,8 +50,10 @@ if ($user['role'] === 'founder') {
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title><?= $user['role'] === 'founder' ? 'My Startups' : 'Browse Startups' ?> — <?= htmlspecialchars($platformName) ?></title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <title><?= $user['role'] === 'founder' ? 'My Startups' : 'Student Startups' ?> — <?= htmlspecialchars($platformName) ?></title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/custom.css?v=<?php echo time(); ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
@@ -118,11 +100,18 @@ if ($user['role'] === 'founder') {
             <?php endif; ?>
             <a href="discover.php">Discovery Hub</a>
             <a href="messages.php">Messages</a>
-            <a href="notifications.php">Notifications</a>
         </nav>
         <div style="display: flex; align-items: center; gap: 15px;">
-            <a href="dashboard.php" style="color: var(--text-secondary);"><i class="fas fa-th-large"></i></a>
-            <a href="logout.php" class="btn btn-secondary" style="padding: 8px 16px; font-size: 13px;">Log Out</a>
+            <a href="notifications.php" style="color: var(--text-secondary); position: relative; font-size: 18px;">
+                <i class="fas fa-bell"></i>
+            </a>
+            <div style="display: flex; align-items: center; gap: 10px; padding: 5px 12px; background: rgba(255,255,255,0.05); border-radius: 50px; border: 1px solid var(--border-color);">
+                <div style="width: 24px; height: 24px; background: var(--gradient-primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #fff; font-weight: 800;">
+                    <?= substr($user['full_name'], 0, 1) ?>
+                </div>
+                <span style="font-size: 13px; font-weight: 600;"><?= htmlspecialchars(explode(' ', $user['full_name'])[0]) ?></span>
+            </div>
+            <a href="logout.php" class="btn btn-secondary" style="padding: 8px 16px; font-size: 12px; border-radius: 10px;">Log Out</a>
         </div>
     </div>
 </header>
@@ -138,7 +127,7 @@ if ($user['role'] === 'founder') {
             <p style="color: var(--text-secondary);"><?= $user['role'] === 'founder' ? 'Manage and track your ventures.' : 'Discover the next generation of student-led innovation.' ?></p>
         </div>
         <?php if ($user['role'] === 'founder'): ?>
-            <a href="start_funding.php" class="btn btn-primary">List New Startup</a>
+            <a href="founder_onboarding.php" class="btn btn-primary">List New Startup</a>
         <?php endif; ?>
     </div>
 
@@ -149,7 +138,7 @@ if ($user['role'] === 'founder') {
                 <h3>No startups found</h3>
                 <p style="color: var(--text-secondary);">Start your journey by listing your first startup or idea.</p>
                 <?php if ($user['role'] === 'founder'): ?>
-                    <a href="start_funding.php" class="btn btn-primary" style="margin-top: 25px;">Start Funding Round</a>
+                    <a href="founder_onboarding.php" class="btn btn-primary" style="margin-top: 25px;">Start Funding Round</a>
                 <?php endif; ?>
             </div>
         <?php else: ?>
@@ -179,25 +168,18 @@ if ($user['role'] === 'founder') {
                     <p style="font-size: 14px; color: var(--text-secondary); margin-bottom: 25px; line-height: 1.6; height: 42px; overflow: hidden;">
                         <?= htmlspecialchars(substr($startup['description'], 0, 120)) ?>...
                     </p>
-                    <div style="margin-bottom: 20px;">
-                        <div style="display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 8px;">
-                            <span>Progress</span>
-                            <span><?= $progress ?>%</span>
-                        </div>
-                        <div style="width: 100%; height: 8px; background: var(--border-color); border-radius: 4px; overflow: hidden;">
-                            <div style="width: <?= min(100, $progress) ?>%; height: 100%; background: var(--gradient-primary);"></div>
-                        </div>
+                    <div style="margin-bottom: 10px; font-weight: 600; display: flex; justify-content: space-between; font-size: 13px;">
+                        <span>£<?= number_format($raised) ?> Raised</span>
+                        <span style="color: var(--text-secondary);"><?= $progress ?>%</span>
                     </div>
-                    <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border-color); padding-top: 20px;">
-                        <div>
-                            <div style="font-size: 10px; color: var(--text-secondary); text-transform: uppercase;">Raised</div>
-                            <div style="font-weight: 700; color: #fff;">£<?= number_format($raised, 0) ?></div>
-                        </div>
-                        <div>
-                            <div style="font-size: 10px; color: var(--text-secondary); text-transform: uppercase;">Goal</div>
-                            <div style="font-weight: 700; color: #fff;">£<?= number_format($goal, 0) ?></div>
-                        </div>
-                        <a href="startup_details.php?id=<?= $startup['id'] ?>" class="btn btn-secondary" style="padding: 8px 16px; font-size: 12px;"><?= $user['role'] === 'founder' ? 'Manage' : 'View' ?></a>
+                    <div style="width: 100%; height: 6px; background: var(--border-color); border-radius: 3px; overflow: hidden; margin-bottom: 25px;">
+                        <div style="width: <?= min(100, $progress) ?>%; height: 100%; background: var(--gradient-primary);"></div>
+                    </div>
+                    <div style="display: flex; gap: 10px;">
+                        <a href="startup_details.php?id=<?= $startup['id'] ?>" class="btn btn-outline" style="flex: 1; padding: 10px; font-size: 13px;">View Details</a>
+                        <?php if ($user['role'] === 'founder'): ?>
+                            <a href="start_funding.php?id=<?= $startup['id'] ?>" class="btn btn-secondary" style="padding: 10px; font-size: 13px;"><i class="fas fa-edit"></i></a>
+                        <?php endif; ?>
                     </div>
                 </div>
             <?php endforeach; ?>
@@ -205,28 +187,16 @@ if ($user['role'] === 'founder') {
     </div>
 </main>
 
-<style>
-    header {
-        background: rgba(10, 10, 15, 0.8);
-        backdrop-filter: blur(20px);
-        border-bottom: 1px solid var(--border-color);
-        padding: 15px 0;
-        position: sticky;
-        top: 0;
-        z-index: 1000;
-    }
-    .nav-links a {
-        color: var(--text-secondary);
-        text-decoration: none;
-        margin: 0 15px;
-        font-size: 14px;
-        font-weight: 500;
-        transition: color 0.2s;
-    }
-    .nav-links a:hover, .nav-links a.active {
-        color: #fff;
-    }
-</style>
+<footer style="margin-top: 80px; padding: 60px 0; border-top: 1px solid var(--border-color); background: rgba(0,0,0,0.2);">
+    <div class="container" style="text-align: center;">
+        <div class="logo-container" style="justify-content: center; margin-bottom: 25px;">
+            <img src="assets/images/logo.svg" alt="<?= htmlspecialchars($platformName) ?> Logo" class="logo-img" style="width: 30px; height: 30px;">
+            <span class="logo-text" style="font-size: 20px;"><?= htmlspecialchars($platformName) ?></span>
+        </div>
+        <p style="color: var(--text-secondary); font-size: 14px;">&copy; <?= date('Y') ?> <?= htmlspecialchars($platformName) ?>. All rights reserved.</p>
+    </div>
+</footer>
 
+<script src="assets/js/main.js"></script>
 </body>
 </html>
