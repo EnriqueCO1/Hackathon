@@ -13,6 +13,37 @@ $user = $stmt->fetch();
 
 $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
 
+// Identify Trending Startups (Top 3 in followers or funding this week)
+$trendingIds = [];
+
+// Top 3 Followed
+$stmt = db()->prepare("
+    SELECT s.id
+    FROM startups s
+    JOIN startup_followers sf ON s.id = sf.startup_id
+    WHERE sf.created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)
+    GROUP BY s.id
+    ORDER BY COUNT(sf.id) DESC
+    LIMIT 3
+");
+$stmt->execute();
+$topFollowed = $stmt->fetchAll(PDO::FETCH_COLUMN);
+$trendingIds = array_merge($trendingIds, $topFollowed);
+
+// Top 3 Funded
+$stmt = db()->prepare("
+    SELECT s.id
+    FROM startups s
+    JOIN investments i ON s.id = i.startup_id
+    WHERE i.status = 'approved' AND i.created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)
+    GROUP BY s.id
+    ORDER BY SUM(i.amount) DESC
+    LIMIT 3
+");
+$stmt->execute();
+$topFunded = $stmt->fetchAll(PDO::FETCH_COLUMN);
+$trendingIds = array_unique(array_merge($trendingIds, $topFunded));
+
 $myStartups = [];
 if ($user['role'] === 'founder') {
     $stmt = db()->prepare("
@@ -47,6 +78,31 @@ if ($user['role'] === 'founder') {
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/custom.css?v=<?php echo time(); ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .trending-badge {
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            background: linear-gradient(45deg, #FFD700, #FFA500);
+            color: #000;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            box-shadow: 0 4px 10px rgba(255, 165, 0, 0.4);
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            z-index: 10;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+    </style>
 </head>
 <body>
 
@@ -98,8 +154,14 @@ if ($user['role'] === 'founder') {
                 $goal = $startup['active_goal'] ?? $startup['funding_target'];
                 $raised = $startup['active_raised'] ?? $startup['funding_raised'];
                 $progress = round(($raised / ($goal ?: 1)) * 100);
+                $isTrending = in_array($startup['id'], $trendingIds);
             ?>
-                <div class="card">
+                <div class="card" style="position: relative;">
+                    <?php if ($isTrending): ?>
+                        <div class="trending-badge">
+                            <i class="fas fa-fire"></i> Trending
+                        </div>
+                    <?php endif; ?>
                     <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 15px;">
                         <div>
                             <h3 style="margin: 0;"><?= htmlspecialchars($startup['name']) ?></h3>
