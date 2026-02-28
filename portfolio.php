@@ -42,6 +42,29 @@ foreach ($myInvestments as $inv) {
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/custom.css?v=<?php echo time(); ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 2000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.85);
+            backdrop-filter: blur(8px);
+        }
+        .modal-content {
+            background-color: #1a1a24;
+            margin: 10% auto;
+            padding: 40px;
+            border: 1px solid var(--border-color);
+            width: 420px;
+            border-radius: 32px;
+            box-shadow: 0 25px 60px rgba(0,0,0,0.7);
+        }
+    </style>
 </head>
 <body>
 
@@ -63,6 +86,12 @@ foreach ($myInvestments as $inv) {
             <a href="messages.php">Messages</a>
         </nav>
         <div style="display: flex; align-items: center; gap: 15px;">
+            <!-- Money Pot Widget in Header -->
+            <div onclick="openWalletModal('add')" style="cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 5px 12px; background: rgba(0, 242, 255, 0.1); border-radius: 50px; border: 1px solid rgba(0, 242, 255, 0.2);">
+                <i class="fas fa-wallet" style="color: var(--accent-blue); font-size: 12px;"></i>
+                <span id="header-wallet-balance" style="font-size: 13px; font-weight: 800; color: #fff;">£<?= number_format($user['balance'], 2) ?></span>
+            </div>
+            
             <a href="notifications.php" style="color: var(--text-secondary); position: relative; font-size: 18px;">
                 <i class="fas fa-bell"></i>
             </a>
@@ -140,6 +169,25 @@ foreach ($myInvestments as $inv) {
     </div>
 </main>
 
+<!-- Wallet Modal -->
+<div id="wallet-modal" class="modal">
+    <div class="modal-content">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
+            <h2 id="modal-title" style="margin: 0; font-size: 24px; font-weight: 900; color: #fff;">Add Funds</h2>
+            <button onclick="closeWalletModal()" style="background: none; border: none; color: #999; cursor: pointer; font-size: 20px;"><i class="fas fa-times"></i></button>
+        </div>
+        <form id="wallet-form">
+            <input type="hidden" id="wallet-action" name="action" value="add">
+            <div style="margin-bottom: 25px;">
+                <label style="display: block; margin-bottom: 10px; font-size: 12px; color: #999; text-transform: uppercase; letter-spacing: 1px; font-weight: 700;">Amount (£)</label>
+                <input type="number" id="wallet-amount" name="amount" min="1" step="0.01" required placeholder="0.00" 
+                    style="width: 100%; padding: 18px; background: #000; border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; color: #fff; font-size: 24px; font-weight: 800;">
+            </div>
+            <button type="submit" id="wallet-submit-btn" class="btn btn-primary" style="width: 100%; padding: 18px; font-size: 16px; font-weight: 800; border-radius: 16px; background: var(--accent-blue); color: #000;">Confirm</button>
+        </form>
+    </div>
+</div>
+
 <footer style="margin-top: 80px; padding: 60px 0; border-top: 1px solid var(--border-color); background: rgba(0,0,0,0.2);">
     <div class="container" style="text-align: center;">
         <div class="logo-container" style="justify-content: center; margin-bottom: 25px;">
@@ -150,6 +198,64 @@ foreach ($myInvestments as $inv) {
     </div>
 </footer>
 
-<script src="assets/js/main.js"></script>
+<script>
+function openWalletModal(action) {
+    const modal = document.getElementById('wallet-modal');
+    const title = document.getElementById('modal-title');
+    const actionInput = document.getElementById('wallet-action');
+    const submitBtn = document.getElementById('wallet-submit-btn');
+    
+    actionInput.value = action;
+    if (action === 'add') {
+        title.innerText = 'Add Funds';
+        submitBtn.innerText = 'Confirm Deposit';
+        submitBtn.style.background = 'var(--accent-blue)';
+    } else {
+        title.innerText = 'Withdraw Funds';
+        submitBtn.innerText = 'Confirm Withdrawal';
+        submitBtn.style.background = '#fff';
+    }
+    
+    modal.style.display = 'block';
+}
+
+function closeWalletModal() {
+    document.getElementById('wallet-modal').style.display = 'none';
+}
+
+document.getElementById('wallet-form').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const formData = new FormData(this);
+    
+    fetch('api/wallet_transaction.php', {
+        method: 'POST',
+        body: formData
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            const formattedBalance = '£' + parseFloat(data.new_balance).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+            document.getElementById('header-wallet-balance').innerText = formattedBalance;
+            closeWalletModal();
+            alert(formData.get('action') === 'add' ? 'Funds added successfully!' : 'Withdrawal successful!');
+        } else {
+            alert('Error: ' + data.error);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An unexpected error occurred.');
+    });
+});
+
+// Close modal when clicking outside
+window.onclick = function(event) {
+    const modal = document.getElementById('wallet-modal');
+    if (event.target == modal) {
+        closeWalletModal();
+    }
+}
+</script>
+
 </body>
 </html>

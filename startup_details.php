@@ -32,7 +32,7 @@ if (!$startup) {
 }
 
 // Check if user is the founder or an investor
-$isFounder = ($_SESSION['user_id'] == $startup['founder_id']);
+$isFounder = ($_SESSION['user_id'] == $startup['user_id']);
 $isInvestor = ($user['role'] == 'investor');
 
 // Basic permissions check
@@ -70,7 +70,7 @@ if ($isFounder) {
 
 // Fetch founders
 $stmt = db()->prepare("SELECT id, full_name as name FROM users WHERE id = ?");
-$stmt->execute([$startup['founder_id']]);
+$stmt->execute([$startup['user_id']]);
 $founder = $stmt->fetch();
 
 $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
@@ -233,6 +233,28 @@ function getNextDividendInfo($createdAt) {
         .btn-finish-small:hover {
             background: rgba(48, 209, 88, 0.1);
         }
+        
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 2000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.85);
+            backdrop-filter: blur(8px);
+        }
+        .modal-content {
+            background-color: #1a1a24;
+            margin: 10% auto;
+            padding: 40px;
+            border: 1px solid var(--border-color);
+            width: 420px;
+            border-radius: 32px;
+            box-shadow: 0 25px 60px rgba(0,0,0,0.7);
+        }
     </style>
 </head>
 <body style="background: #000; color: #fff;">
@@ -255,6 +277,12 @@ function getNextDividendInfo($createdAt) {
             <a href="messages.php">Messages</a>
         </nav>
         <div style="display: flex; align-items: center; gap: 15px;">
+            <!-- Money Pot Widget in Header -->
+            <div onclick="openWalletModal('add')" style="cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 5px 12px; background: rgba(0, 242, 255, 0.1); border-radius: 50px; border: 1px solid rgba(0, 242, 255, 0.2);">
+                <i class="fas fa-wallet" style="color: var(--accent-blue); font-size: 12px;"></i>
+                <span id="header-wallet-balance" style="font-size: 13px; font-weight: 800; color: #fff;">£<?= number_format($user['balance'], 2) ?></span>
+            </div>
+            
             <div style="display: flex; align-items: center; gap: 10px; padding: 5px 12px; background: rgba(255,255,255,0.05); border-radius: 50px; border: 1px solid var(--border-color);">
                 <div style="width: 24px; height: 24px; background: var(--gradient-primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #fff; font-weight: 800;">
                     <?= substr($user['full_name'], 0, 1) ?>
@@ -296,7 +324,7 @@ function getNextDividendInfo($createdAt) {
             
             <?php if ($isInvestor): ?>
             <div style="display: flex; gap: 15px;">
-                <a href="messages.php?chat_with=<?= $startup['founder_id'] ?>" style="background: rgba(255,255,255,0.05); border: 1px solid var(--border-color); color: #fff; padding: 16px 24px; border-radius: 14px; text-decoration: none; font-weight: 700; display: inline-flex; align-items: center; gap: 10px;">
+                <a href="messages.php?chat_with=<?= $startup['user_id'] ?>" style="background: rgba(255,255,255,0.05); border: 1px solid var(--border-color); color: #fff; padding: 16px 24px; border-radius: 14px; text-decoration: none; font-weight: 700; display: inline-flex; align-items: center; gap: 10px;">
                     <i class="far fa-comment-dots"></i> Message Founder
                 </a>
                 <a href="invest.php?id=<?= $startup['id'] ?>" class="invest-btn">
@@ -349,6 +377,32 @@ function getNextDividendInfo($createdAt) {
                     </form>
                 </div>
             <?php endif; ?>
+        </section>
+        <?php endif; ?>
+
+        <?php if ($isFounder): ?>
+        <!-- Money Pot (Founder View) -->
+        <section class="card" style="margin-bottom: 40px; background: linear-gradient(135deg, #1a1a24 0%, #101018 100%); border: 1px solid rgba(0, 242, 255, 0.2);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px;">
+                <h2 class="section-title" style="margin-bottom: 0;"><i class="fas fa-wallet" style="color: var(--accent-blue);"></i> Startup Money Pot</h2>
+                <div style="display: flex; gap: 10px;">
+                    <button onclick="openWalletModal('add')" class="btn" style="padding: 10px 20px; font-size: 13px; font-weight: 800; background: var(--accent-blue); color: #000; border-radius: 12px; border: none; cursor: pointer;">Add Funds</button>
+                    <button onclick="openWalletModal('withdraw')" class="btn" style="padding: 10px 20px; font-size: 13px; font-weight: 800; background: rgba(255,255,255,0.05); color: #fff; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); cursor: pointer;">Withdraw</button>
+                </div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 30px;">
+                <div>
+                    <div style="font-size: 12px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px;">Available Capital</div>
+                    <div id="startup-wallet-balance" style="font-size: 36px; font-weight: 900; color: #fff; margin-top: 5px;">£<?= number_format($user['balance'], 2) ?></div>
+                </div>
+                <div style="padding-left: 30px; border-left: 1px solid var(--border-color);">
+                    <div style="font-size: 12px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px;">Total Investments Received</div>
+                    <div style="font-size: 24px; font-weight: 900; color: var(--accent-blue); margin-top: 5px;">£<?= number_format($startup['funding_raised'], 2) ?></div>
+                </div>
+            </div>
+            <p style="margin-top: 20px; color: var(--text-secondary); font-size: 13px; opacity: 0.8;">
+                <i class="fas fa-info-circle"></i> This pot holds all investments received. You can withdraw funds for business operations or add funds to cover investor dividends.
+            </p>
         </section>
         <?php endif; ?>
 
@@ -522,9 +576,90 @@ function getNextDividendInfo($createdAt) {
     </div>
 </div>
 
+<!-- Wallet Modal -->
+<div id="wallet-modal" class="modal">
+    <div class="modal-content">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
+            <h2 id="modal-title" style="margin: 0; font-size: 24px; font-weight: 900; color: #fff;">Add Funds</h2>
+            <button onclick="closeWalletModal()" style="background: none; border: none; color: #999; cursor: pointer; font-size: 20px;"><i class="fas fa-times"></i></button>
+        </div>
+        <form id="wallet-form">
+            <input type="hidden" id="wallet-action" name="action" value="add">
+            <div style="margin-bottom: 25px;">
+                <label style="display: block; margin-bottom: 10px; font-size: 12px; color: #999; text-transform: uppercase; letter-spacing: 1px; font-weight: 700;">Amount (£)</label>
+                <input type="number" id="wallet-amount" name="amount" min="1" step="0.01" required placeholder="0.00" 
+                    style="width: 100%; padding: 18px; background: #000; border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; color: #fff; font-size: 24px; font-weight: 800;">
+            </div>
+            <button type="submit" id="wallet-submit-btn" class="btn btn-primary" style="width: 100%; padding: 18px; font-size: 16px; font-weight: 800; border-radius: 16px; background: var(--accent-blue); color: #000;">Confirm</button>
+        </form>
+    </div>
+</div>
+
 <footer style="padding: 60px 0; border-top: 1px solid var(--border-color); margin-top: 100px; text-align: center;">
     <p style="color: var(--text-secondary); font-size: 14px;">&copy; <?= date('Y') ?> Gatsby Capitalist Platform. All rights reserved.</p>
 </footer>
+
+<script>
+function openWalletModal(action) {
+    const modal = document.getElementById('wallet-modal');
+    const title = document.getElementById('modal-title');
+    const actionInput = document.getElementById('wallet-action');
+    const submitBtn = document.getElementById('wallet-submit-btn');
+    
+    actionInput.value = action;
+    if (action === 'add') {
+        title.innerText = 'Add Funds';
+        submitBtn.innerText = 'Confirm Deposit';
+        submitBtn.style.background = 'var(--accent-blue)';
+    } else {
+        title.innerText = 'Withdraw Funds';
+        submitBtn.innerText = 'Confirm Withdrawal';
+        submitBtn.style.background = '#fff';
+    }
+    
+    modal.style.display = 'block';
+}
+
+function closeWalletModal() {
+    document.getElementById('wallet-modal').style.display = 'none';
+}
+
+document.getElementById('wallet-form').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const formData = new FormData(this);
+    
+    fetch('api/wallet_transaction.php', {
+        method: 'POST',
+        body: formData
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            const formattedBalance = '£' + parseFloat(data.new_balance).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+            document.getElementById('header-wallet-balance').innerText = formattedBalance;
+            if (document.getElementById('startup-wallet-balance')) {
+                document.getElementById('startup-wallet-balance').innerText = formattedBalance;
+            }
+            closeWalletModal();
+            alert(formData.get('action') === 'add' ? 'Funds added successfully!' : 'Withdrawal successful!');
+        } else {
+            alert('Error: ' + data.error);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An unexpected error occurred.');
+    });
+});
+
+// Close modal when clicking outside
+window.onclick = function(event) {
+    const modal = document.getElementById('wallet-modal');
+    if (event.target == modal) {
+        closeWalletModal();
+    }
+}
+</script>
 
 </body>
 </html>

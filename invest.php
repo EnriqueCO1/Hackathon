@@ -14,7 +14,7 @@ if (!$startupId) {
 }
 
 $stmt = db()->prepare("
-    SELECT s.*, fr.id as round_id, fr.funding_goal, fr.funding_raised, fr.status as round_status 
+    SELECT s.*, fr.id as round_id, fr.funding_goal, fr.funding_raised, fr.status as round_status, s.user_id as founder_id
     FROM startups s 
     LEFT JOIN funding_rounds fr ON s.id = fr.startup_id AND fr.status = 'Active'
     WHERE s.id = ?
@@ -33,18 +33,23 @@ if ($startup['round_status'] !== 'Active') {
 $error = '';
 $success = '';
 
+// Get investor's current balance
+$stmt = db()->prepare("SELECT balance FROM users WHERE id = ?");
+$stmt->execute([$_SESSION['user_id']]);
+$investor_balance = (float)$stmt->fetchColumn();
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $amount = (float)($_POST['amount'] ?? 0);
     $investor_id = $_SESSION['user_id'];
 
     if ($amount <= 0) {
         $error = "Please enter a valid investment amount.";
+    } elseif ($amount > $investor_balance) {
+        $error = "Insufficient funds in your money pot. Please add funds first.";
     } else {
         db()->beginTransaction();
         try {
             // 1. Create investment record
-            // Note: We'll assume 1% equity for every £1000 for simplicity or use a formula
-            // Actually let's look at the database schema for investments
             $equity_pct = 0.00; // Mock logic for equity
 
             $stmt = db()->prepare("INSERT INTO investments (startup_id, investor_id, funding_round_id, amount, equity_pct, status) VALUES (?, ?, ?, ?, ?, 'approved')");
@@ -58,8 +63,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt = db()->prepare("UPDATE startups SET funding_raised = funding_raised + ? WHERE id = ?");
             $stmt->execute([$amount, $startupId]);
 
+            // 4. TRANSFER MONEY: Investor pot -> Founder pot
+            // Deduct from investor
+            $stmt = db()->prepare("UPDATE users SET balance = balance - ? WHERE id = ?");
+            $stmt->execute([$amount, $investor_id]);
+
+            // Add to founder
+            $stmt = db()->prepare("UPDATE users SET balance = balance + ? WHERE id = ?");
+            $stmt->execute([$amount, $startup['founder_id']]);
+
             db()->commit();
-            $success = "Investment of £" . number_format($amount) . " confirmed successfully!";
+            $success = "Investment of £" . number_format($amount) . " confirmed successfully! Funds moved to the founder's pot.";
             header("refresh:3;url=portfolio.php");
         } catch (Exception $e) {
             db()->rollBack();
@@ -86,6 +100,15 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
         <p style="color: #999; margin-bottom: 30px;">
             You are participating in the active funding round for this startup.
         </p>
+
+        <!-- Wallet Info -->
+        <div style="background: rgba(0, 242, 255, 0.05); padding: 15px; border-radius: 12px; border: 1px solid rgba(0, 242, 255, 0.2); margin-bottom: 25px; display: flex; align-items: center; justify-content: space-between;">
+            <div>
+                <span style="font-size: 12px; color: #999; text-transform: uppercase;">Your Wallet Balance</span>
+                <div style="font-size: 18px; font-weight: 900; color: var(--accent-blue);">£<?= number_format($investor_balance, 2) ?></div>
+            </div>
+            <a href="dashboard.php" style="font-size: 12px; color: var(--accent-blue); text-decoration: none; font-weight: 600;">Add Funds <i class="fas fa-plus"></i></a>
+        </div>
 
         <?php if ($error): ?>
             <div style="background: rgba(255, 0, 0, 0.1); border: 1px solid rgba(255, 0, 0, 0.3); color: #ff5555; padding: 15px; border-radius: 12px; margin-bottom: 25px;">

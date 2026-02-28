@@ -65,10 +65,10 @@ $myInvestments = [];
 
 if ($user['role'] === 'founder') {
     $stmt = db()->prepare("
-        SELECT s.*, fr.funding_goal as active_goal, fr.funding_raised as active_raised, fr.status as round_status 
+        SELECT s.*, fr.funding_goal as active_goal, fr.funding_raised as active_raised, fr.status as round_status, fr.id as round_id 
         FROM startups s 
         LEFT JOIN funding_rounds fr ON s.id = fr.startup_id AND fr.status = 'Active'
-        WHERE s.founder_id = ? 
+        WHERE s.user_id = ? 
         ORDER BY s.created_at DESC
     ");
     $stmt->execute([$_SESSION['user_id']]);
@@ -117,6 +117,28 @@ function number_get_formatted($num) {
         }
         .profile-link-card:hover {
             transform: translateY(-2px);
+        }
+        
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.8);
+            backdrop-filter: blur(5px);
+        }
+        .modal-content {
+            background-color: #1a1a24;
+            margin: 10% auto;
+            padding: 40px;
+            border: 1px solid var(--border-color);
+            width: 400px;
+            border-radius: 32px;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.5);
         }
     </style>
 </head>
@@ -172,7 +194,9 @@ function number_get_formatted($num) {
                 <div class="card" style="margin-bottom: 40px; padding: 35px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
                         <h3 style="margin: 0; font-size: 24px; font-weight: 800;">My Ventures</h3>
-                        <a href="create_startup.php" class="btn btn-primary" style="padding: 12px 24px; font-size: 14px;">+ Launch Startup</a>
+                        <div style="display: flex; gap: 10px;">
+                            <a href="create_startup.php" class="btn btn-primary" style="padding: 12px 24px; font-size: 14px;">+ Launch Startup</a>
+                        </div>
                     </div>
                     
                     <?php if (empty($myStartups)): ?>
@@ -208,9 +232,17 @@ function number_get_formatted($num) {
                                             </div>
                                         </div>
                                     </div>
-                                    <div style="text-align: right;">
-                                        <div style="font-size: 22px; font-weight: 900; color: #fff;">£<?= number_get_formatted($raised) ?></div>
-                                        <div style="font-size: 13px; color: var(--text-secondary); opacity: 0.6;">Funds Raised</div>
+                                    <div style="display: flex; gap: 20px; align-items: center;">
+                                        <div style="text-align: right;">
+                                            <div style="font-size: 22px; font-weight: 900; color: #fff;">£<?= number_get_formatted($raised) ?></div>
+                                            <div style="font-size: 13px; color: var(--text-secondary); opacity: 0.6;">Funds Raised</div>
+                                        </div>
+                                        <?php if ($startup['round_status'] === 'Active'): ?>
+                                            <div style="display: flex; gap: 8px;">
+                                                <button onclick="event.stopPropagation(); updateRound(<?= $startup['round_id'] ?>, 'Closed')" class="btn" style="padding: 8px 12px; font-size: 11px; background: #28a745; color: #fff; border: none; border-radius: 8px;">Finish</button>
+                                                <button onclick="event.stopPropagation(); updateRound(<?= $startup['round_id'] ?>, 'Cancelled')" class="btn" style="padding: 8px 12px; font-size: 11px; background: #dc3545; color: #fff; border: none; border-radius: 8px;">Cancel</button>
+                                            </div>
+                                        <?php endif; ?>
                                     </div>
                                 </div>
                             <?php endforeach; ?>
@@ -263,6 +295,33 @@ function number_get_formatted($num) {
         </div>
 
         <div>
+            <!-- Money Pot Section -->
+            <div class="card" style="margin-bottom: 30px; padding: 30px; background: linear-gradient(135deg, #1a1a24 0%, #101018 100%); border: 1px solid rgba(0, 242, 255, 0.1);">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                    <h3 style="margin: 0; font-size: 18px; font-weight: 800; color: var(--accent-blue);">My Money Pot</h3>
+                    <i class="fas fa-wallet" style="color: var(--accent-blue); opacity: 0.5;"></i>
+                </div>
+                <div style="margin-bottom: 25px;">
+                    <span style="font-size: 12px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; font-weight: 700;">Available Balance</span>
+                    <div id="wallet-balance" style="font-size: 36px; font-weight: 900; color: #fff; margin-top: 5px;">£<?= number_format($user['balance'], 2) ?></div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                    <button onclick="openWalletModal('add')" class="btn btn-primary" style="padding: 12px; font-size: 13px; font-weight: 800; background: var(--accent-blue); color: #000; border-radius: 12px;">
+                        <i class="fas fa-plus-circle" style="margin-right: 5px;"></i> Add Funds
+                    </button>
+                    <button onclick="openWalletModal('withdraw')" class="btn btn-secondary" style="padding: 12px; font-size: 13px; font-weight: 800; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px;">
+                        <i class="fas fa-minus-circle" style="margin-right: 5px;"></i> Withdraw
+                    </button>
+                </div>
+                <p style="font-size: 11px; color: var(--text-secondary); margin-top: 15px; text-align: center; opacity: 0.6;">
+                    <?php if ($user['role'] === 'founder'): ?>
+                        Manage your startup capital and dividend funds.
+                    <?php else: ?>
+                        Manage your investment capital and earnings.
+                    <?php endif; ?>
+                </p>
+            </div>
+
             <div class="card" style="margin-bottom: 30px; padding: 30px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px;">
                     <h3 style="margin: 0; font-size: 20px; font-weight: 800;">My Profile</h3>
@@ -304,15 +363,107 @@ function number_get_formatted($num) {
                     <?= $user['role'] === 'founder' ? 'Launch Matching' : 'Go to Discovery Hub' ?>
                 </a>
             </div>
-
-            <div class="card" style="background: var(--glass-bg); color: #fff; border: 1px solid var(--glass-border); padding: 30px;">
-                <h3 style="color: #fff; margin-bottom: 12px; font-size: 18px; font-weight: 800;">Gatsby Premium</h3>
-                <p style="font-size: 14px; opacity: 0.7; margin-bottom: 20px;">Unlock direct access to institutional investors and exclusive demo days.</p>
-                <button class="btn btn-secondary" style="width: 100%; border-radius: 12px; font-size: 13px;">Upgrade Now</button>
-            </div>
         </div>
     </div>
 </main>
+
+<!-- Wallet Modal -->
+<div id="wallet-modal" class="modal">
+    <div class="modal-content">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
+            <h2 id="modal-title" style="margin: 0; font-size: 24px; font-weight: 900; color: #fff;">Add Funds</h2>
+            <button onclick="closeWalletModal()" style="background: none; border: none; color: #999; cursor: pointer; font-size: 20px;"><i class="fas fa-times"></i></button>
+        </div>
+        <form id="wallet-form">
+            <input type="hidden" id="wallet-action" name="action" value="add">
+            <div style="margin-bottom: 25px;">
+                <label style="display: block; margin-bottom: 10px; font-size: 12px; color: #999; text-transform: uppercase; letter-spacing: 1px; font-weight: 700;">Amount (£)</label>
+                <input type="number" id="wallet-amount" name="amount" min="1" step="0.01" required placeholder="0.00" 
+                    style="width: 100%; padding: 18px; background: #000; border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; color: #fff; font-size: 24px; font-weight: 800;">
+            </div>
+            <button type="submit" id="wallet-submit-btn" class="btn btn-primary" style="width: 100%; padding: 18px; font-size: 16px; font-weight: 800; border-radius: 16px; background: var(--accent-blue); color: #000;">Confirm</button>
+        </form>
+    </div>
+</div>
+
+<script>
+function openWalletModal(action) {
+    const modal = document.getElementById('wallet-modal');
+    const title = document.getElementById('modal-title');
+    const actionInput = document.getElementById('wallet-action');
+    const submitBtn = document.getElementById('wallet-submit-btn');
+    
+    actionInput.value = action;
+    if (action === 'add') {
+        title.innerText = 'Add Funds';
+        submitBtn.innerText = 'Confirm Deposit';
+        submitBtn.style.background = 'var(--accent-blue)';
+    } else {
+        title.innerText = 'Withdraw Funds';
+        submitBtn.innerText = 'Confirm Withdrawal';
+        submitBtn.style.background = '#fff';
+    }
+    
+    modal.style.display = 'block';
+}
+
+function closeWalletModal() {
+    document.getElementById('wallet-modal').style.display = 'none';
+}
+
+document.getElementById('wallet-form').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const formData = new FormData(this);
+    
+    fetch('api/wallet_transaction.php', {
+        method: 'POST',
+        body: formData
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            document.getElementById('wallet-balance').innerText = '£' + parseFloat(data.new_balance).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+            closeWalletModal();
+            alert(formData.get('action') === 'add' ? 'Funds added successfully!' : 'Withdrawal successful!');
+        } else {
+            alert('Error: ' + data.error);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('An unexpected error occurred.');
+    });
+});
+
+function updateRound(roundId, status) {
+    if (confirm('Are you sure you want to ' + status.toLowerCase() + ' this funding round?')) {
+        const formData = new FormData();
+        formData.append('round_id', roundId);
+        formData.append('status', status);
+        
+        fetch('update_round_status.php', {
+            method: 'POST',
+            body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                alert('Error: ' + data.error);
+            }
+        });
+    }
+}
+
+// Close modal when clicking outside
+window.onclick = function(event) {
+    const modal = document.getElementById('wallet-modal');
+    if (event.target == modal) {
+        closeWalletModal();
+    }
+}
+</script>
 
 </body>
 </html>
