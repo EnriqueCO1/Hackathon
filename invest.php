@@ -41,11 +41,14 @@ $investor_balance = (float)$stmt->fetchColumn();
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $amount = (float)($_POST['amount'] ?? 0);
     $investor_id = $_SESSION['user_id'];
+    $remaining = $startup['funding_goal'] - $startup['funding_raised'];
 
     if ($amount <= 0) {
         $error = "Please enter a valid investment amount.";
     } elseif ($amount > $investor_balance) {
         $error = "Insufficient funds in your money pot. Please add funds first.";
+    } elseif ($amount > $remaining) {
+        $error = "You cannot invest more than the remaining goal (£" . number_format($remaining, 2) . ").";
     } else {
         db()->beginTransaction();
         try {
@@ -73,7 +76,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->execute([$amount, $startup['founder_id']]);
 
             db()->commit();
-            $success = "Investment of £" . number_format($amount) . " confirmed successfully! Funds moved to the founder's pot.";
+            $success = "Investment of £" . number_format($amount, 2) . " confirmed successfully! Funds moved to the founder's pot.";
             header("refresh:3;url=portfolio.php");
         } catch (Exception $e) {
             db()->rollBack();
@@ -89,6 +92,9 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
 <head>
     <meta charset="UTF-8">
     <title>Invest in <?= htmlspecialchars($startup['name']) ?> | <?= htmlspecialchars($platformName) ?></title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/custom.css?v=<?= time() ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 </head>
@@ -124,25 +130,25 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
             <div style="background: rgba(255,255,255,0.03); padding: 25px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.05); margin-bottom: 30px;">
                 <div style="display: flex; justify-content: space-between; margin-bottom: 15px;">
                     <span style="color: #999;">Funding Goal</span>
-                    <span style="font-weight: 700;">£<?= number_format($startup['funding_goal']) ?></span>
+                    <span style="font-weight: 700;">£<?= number_format($startup['funding_goal'], 2) ?></span>
                 </div>
                 <div style="display: flex; justify-content: space-between; margin-bottom: 15px;">
                     <span style="color: #999;">Already Raised</span>
-                    <span style="font-weight: 700;">£<?= number_format($startup['funding_raised']) ?></span>
+                    <span style="font-weight: 700;">£<?= number_format($startup['funding_raised'], 2) ?></span>
                 </div>
                 <?php 
                     $remaining = $startup['funding_goal'] - $startup['funding_raised'];
                 ?>
                 <div style="display: flex; justify-content: space-between; padding-top: 15px; border-top: 1px solid rgba(255,255,255,0.05);">
                     <span style="color: #999;">Remaining</span>
-                    <span style="font-weight: 900; color: var(--accent-blue);">£<?= number_format(max(0, $remaining)) ?></span>
+                    <span style="font-weight: 900; color: var(--accent-blue);">£<?= number_format(max(0, $remaining), 2) ?></span>
                 </div>
             </div>
 
             <form method="POST">
                 <div style="margin-bottom: 30px;">
                     <label style="display: block; margin-bottom: 10px; font-weight: 600; color: #999; text-transform: uppercase; font-size: 12px; letter-spacing: 1px;">Investment Amount (£)</label>
-                    <input type="number" name="amount" min="1" step="1" required placeholder="Enter amount..." 
+                    <input type="number" name="amount" min="1" step="0.01" required placeholder="Enter amount..." 
                         style="width: 100%; padding: 20px; background: #000; border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; color: #fff; font-size: 24px; font-weight: 900;">
                 </div>
 

@@ -14,7 +14,7 @@ $amount = (float)($_POST['amount'] ?? 0);
 
 if ($amount <= 0) {
     header('Content-Type: application/json');
-    echo json_encode(['success' => false, 'error' => 'Invalid amount']);
+    echo json_encode(['success' => false, 'error' => 'Please enter a valid amount greater than zero.']);
     exit;
 }
 
@@ -27,7 +27,7 @@ try {
     $user = $stmt->fetch();
 
     if (!$user) {
-        throw new Exception("User not found");
+        throw new Exception("User account not found.");
     }
 
     $current_balance = (float)$user['balance'];
@@ -37,13 +37,11 @@ try {
         $stmt = db()->prepare("UPDATE users SET balance = ? WHERE id = ?");
         $stmt->execute([$new_balance, $user_id]);
         
-        // Log transaction (optional but good practice, maybe later)
-        
         db()->commit();
         echo json_encode(['success' => true, 'new_balance' => $new_balance]);
     } elseif ($action === 'withdraw') {
         if ($current_balance < $amount) {
-            throw new Exception("Insufficient funds");
+            throw new Exception("Insufficient funds. Your current balance is £" . number_format($current_balance, 2) . ".");
         }
         
         $new_balance = $current_balance - $amount;
@@ -53,7 +51,7 @@ try {
         db()->commit();
         echo json_encode(['success' => true, 'new_balance' => $new_balance]);
     } else {
-        throw new Exception("Invalid action");
+        throw new Exception("Invalid wallet action requested.");
     }
 
 } catch (Exception $e) {

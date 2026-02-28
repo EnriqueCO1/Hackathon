@@ -123,22 +123,22 @@ function number_get_formatted($num) {
         .modal {
             display: none;
             position: fixed;
-            z-index: 1000;
+            z-index: 2000;
             left: 0;
             top: 0;
             width: 100%;
             height: 100%;
-            background-color: rgba(0,0,0,0.8);
-            backdrop-filter: blur(5px);
+            background-color: rgba(0,0,0,0.85);
+            backdrop-filter: blur(8px);
         }
         .modal-content {
             background-color: #1a1a24;
             margin: 10% auto;
             padding: 40px;
             border: 1px solid var(--border-color);
-            width: 400px;
+            width: 420px;
             border-radius: 32px;
-            box-shadow: 0 25px 50px rgba(0,0,0,0.5);
+            box-shadow: 0 25px 60px rgba(0,0,0,0.7);
         }
     </style>
 </head>
@@ -162,6 +162,12 @@ function number_get_formatted($num) {
             <a href="messages.php">Messages</a>
         </nav>
         <div style="display: flex; align-items: center; gap: 15px;">
+            <!-- Money Pot Widget in Header -->
+            <div onclick="openWalletModal('add')" style="cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 5px 12px; background: rgba(0, 242, 255, 0.1); border-radius: 50px; border: 1px solid rgba(0, 242, 255, 0.2);">
+                <i class="fas fa-wallet" style="color: var(--accent-blue); font-size: 12px;"></i>
+                <span id="header-wallet-balance" style="font-size: 13px; font-weight: 800; color: #fff;">£<?= number_format($user['balance'], 2) ?></span>
+            </div>
+
             <a href="notifications.php" style="color: var(--text-secondary); position: relative; font-size: 18px;">
                 <i class="fas fa-bell"></i>
             </a>
@@ -422,7 +428,13 @@ document.getElementById('wallet-form').addEventListener('submit', function(e) {
     .then(response => response.json())
     .then(data => {
         if (data.success) {
-            document.getElementById('wallet-balance').innerText = '£' + parseFloat(data.new_balance).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+            const formattedBalance = '£' + parseFloat(data.new_balance).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+            if (document.getElementById('wallet-balance')) {
+                document.getElementById('wallet-balance').innerText = formattedBalance;
+            }
+            if (document.getElementById('header-wallet-balance')) {
+                document.getElementById('header-wallet-balance').innerText = formattedBalance;
+            }
             closeWalletModal();
             alert(formData.get('action') === 'add' ? 'Funds added successfully!' : 'Withdrawal successful!');
         } else {
