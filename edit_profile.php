@@ -14,6 +14,9 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
 $error = '';
 $success = '';
 
+// Centralized country list
+$countries = require 'includes/countries.php';
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_POST['action']) && $_POST['action'] === 'update_profile') {
         $full_name = trim($_POST['full_name']);
@@ -22,17 +25,47 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $degree_program = trim($_POST['degree_program']);
         $skills = trim($_POST['skills']);
         $startup_industries = trim($_POST['startup_industries']);
+        $country = $_POST['country'] ?? '';
 
-        if ($full_name) {
-            $stmt = db()->prepare("UPDATE users SET full_name = ?, bio = ?, university = ?, degree_program = ?, skills = ?, startup_industries = ? WHERE id = ?");
-            $stmt->execute([$full_name, $bio, $university, $degree_program, $skills, $startup_industries, $user_id]);
-            $success = "Profile updated successfully!";
-            // Refresh user data
-            $stmt = db()->prepare("SELECT * FROM users WHERE id = ?");
-            $stmt->execute([$user_id]);
-            $user = $stmt->fetch();
-        } else {
-            $error = "Full name is required.";
+        $cv_url = $user['cv_url'];
+
+        // Handle CV Upload
+        if (isset($_FILES['cv_file']) && $_FILES['cv_file']['error'] === UPLOAD_ERR_OK) {
+            $file_tmp = $_FILES['cv_file']['tmp_name'];
+            $file_name = $_FILES['cv_file']['name'];
+            $file_ext = strtolower(pathinfo($file_name, PATHINFO_EXTENSION));
+            $allowed_exts = ['pdf', 'doc', 'docx'];
+
+            if (in_array($file_ext, $allowed_exts)) {
+                $upload_dir = 'assets/docs/cvs/';
+                if (!is_dir($upload_dir)) {
+                    mkdir($upload_dir, 0777, true);
+                }
+                $new_file_name = 'cv_' . $user_id . '_' . time() . '.' . $file_ext;
+                $target_path = $upload_dir . $new_file_name;
+
+                if (move_uploaded_file($file_tmp, $target_path)) {
+                    $cv_url = $target_path;
+                } else {
+                    $error = "Failed to upload CV.";
+                }
+            } else {
+                $error = "Invalid CV file type. Only PDF, DOC, and DOCX are allowed.";
+            }
+        }
+
+        if (!$error) {
+            if ($full_name) {
+                $stmt = db()->prepare("UPDATE users SET full_name = ?, bio = ?, university = ?, degree_program = ?, skills = ?, startup_industries = ?, country = ?, cv_url = ? WHERE id = ?");
+                $stmt->execute([$full_name, $bio, $university, $degree_program, $skills, $startup_industries, $country, $cv_url, $user_id]);
+                $success = "Profile updated successfully!";
+                // Refresh user data
+                $stmt = db()->prepare("SELECT * FROM users WHERE id = ?");
+                $stmt->execute([$user_id]);
+                $user = $stmt->fetch();
+            } else {
+                $error = "Full name is required.";
+            }
         }
     } elseif (isset($_POST['action']) && $_POST['action'] === 'delete_account') {
         try {
@@ -109,7 +142,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <?php if ($success): ?><div class="alert alert-success" style="margin-bottom: 30px;"><?= htmlspecialchars($success) ?></div><?php endif; ?>
 
         <div class="card">
-            <form method="POST">
+            <form method="POST" enctype="multipart/form-data">
                 <input type="hidden" name="action" value="update_profile">
                 <div class="form-group" style="margin-bottom: 20px;">
                     <label>Full Name</label>
@@ -119,6 +152,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <label>Bio</label>
                     <textarea name="bio" class="form-control" rows="4" style="background: var(--surface-color); color: #fff; border: 1px solid var(--border-color);"><?= htmlspecialchars($user['bio']) ?></textarea>
                 </div>
+                
+                <div class="form-group" style="margin-bottom: 20px;">
+                    <label>Country</label>
+                    <select name="country" class="form-control" style="background: var(--surface-color); color: #fff; border: 1px solid var(--border-color);">
+                        <option value="">Select a country...</option>
+                        <?php foreach ($countries as $c): ?>
+                            <option value="<?= htmlspecialchars($c) ?>" <?= ($user['country'] === $c) ? 'selected' : '' ?>>
+                                <?= htmlspecialchars($c) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
                 <div class="form-group" style="margin-bottom: 20px;">
                     <label>University</label>
                     <input type="text" name="university" class="form-control" value="<?= htmlspecialchars($user['university']) ?>" style="background: var(--surface-color); color: #fff; border: 1px solid var(--border-color);">
@@ -131,10 +177,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <label>Skills (comma separated)</label>
                     <input type="text" name="skills" class="form-control" value="<?= htmlspecialchars($user['skills']) ?>" style="background: var(--surface-color); color: #fff; border: 1px solid var(--border-color);">
                 </div>
-                <div class="form-group" style="margin-bottom: 30px;">
+                <div class="form-group" style="margin-bottom: 20px;">
                     <label>Industries of Interest (comma separated)</label>
                     <input type="text" name="startup_industries" class="form-control" value="<?= htmlspecialchars($user['startup_industries']) ?>" style="background: var(--surface-color); color: #fff; border: 1px solid var(--border-color);">
                 </div>
+
+                <?php if ($user['role'] === 'founder'): ?>
+                <div class="form-group" style="margin-bottom: 30px;">
+                    <label>Upload CV (PDF, DOC, DOCX)</label>
+                    <?php if ($user['cv_url']): ?>
+                        <div style="margin-bottom: 10px; font-size: 14px;">
+                            <a href="<?= htmlspecialchars($user['cv_url']) ?>" target="_blank" style="color: var(--accent-color);"><i class="fas fa-file-alt"></i> Current CV</a>
+                        </div>
+                    <?php endif; ?>
+                    <input type="file" name="cv_file" class="form-control" style="background: var(--surface-color); color: #fff; border: 1px solid var(--border-color); padding: 10px;">
+                </div>
+                <?php endif; ?>
+
                 <button type="submit" class="btn btn-primary" style="width: 100%;">Save Changes</button>
             </form>
         </div>

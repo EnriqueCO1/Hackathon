@@ -19,6 +19,11 @@ if (!$target_user) {
 }
 
 $is_own_profile = ($current_user_id == $target_user_id);
+
+$stmt_current = db()->prepare("SELECT role FROM users WHERE id = ?");
+$stmt_current->execute([$current_user_id]);
+$current_user = $stmt_current->fetch();
+
 $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
 
 // Fetch target user's startups if they are a founder
@@ -106,13 +111,18 @@ if ($target_user['role'] === 'founder') {
                     <div style="color: var(--text-secondary); font-size: 18px; margin-bottom: 20px;">
                         <i class="fas fa-university"></i> <?= htmlspecialchars($target_user['university']) ?> • <?= htmlspecialchars($target_user['degree_program']) ?>
                     </div>
-                    <?php if (!$is_own_profile): ?>
-                        <div style="display: flex; gap: 15px;">
+                    <div style="display: flex; gap: 15px;">
+                        <?php if (!$is_own_profile): ?>
                             <a href="messages.php?chat_with=<?= $target_user['id'] ?>" class="btn btn-primary" style="padding: 12px 24px; font-size: 14px;">
                                 <i class="far fa-comment-dots"></i> Message
                             </a>
-                        </div>
-                    <?php endif; ?>
+                        <?php endif; ?>
+                        <?php if ($target_user['role'] === 'founder' && $target_user['cv_url']): ?>
+                            <a href="<?= htmlspecialchars($target_user['cv_url']) ?>" target="_blank" class="btn btn-secondary" style="padding: 12px 24px; font-size: 14px; border-color: var(--border-color);">
+                                <i class="fas fa-file-pdf"></i> Download CV
+                            </a>
+                        <?php endif; ?>
+                    </div>
                 </div>
             </div>
 
@@ -127,7 +137,7 @@ if ($target_user['role'] === 'founder') {
                     <div style="display: flex; flex-direction: column; gap: 15px;">
                         <div>
                             <div style="font-size: 11px; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 4px;">Location</div>
-                            <div style="font-weight: 600;"><?= htmlspecialchars($target_user['country'] ?: 'Not specified') ?></div>
+                            <div style="font-weight: 600;"><i class="fas fa-globe-americas" style="margin-right: 5px; opacity: 0.6;"></i> <?= htmlspecialchars($target_user['country'] ?: 'Not specified') ?></div>
                         </div>
                         <?php if($target_user['role'] === 'founder'): ?>
                             <div>

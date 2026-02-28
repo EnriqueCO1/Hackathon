@@ -18,18 +18,20 @@ if ($user['onboarding_completed']) {
 }
 
 $error = '';
+$countries = require 'includes/countries.php';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $bio = trim($_POST['bio'] ?? '');
     $interests = isset($_POST['interests']) ? implode(',', $_POST['interests']) : '';
     $investment_appetite = trim($_POST['investment_appetite'] ?? '');
+    $country = $_POST['country'] ?? '';
 
-    if (empty($bio) || empty($interests) || empty($investment_appetite)) {
+    if (empty($bio) || empty($interests) || empty($investment_appetite) || empty($country)) {
         $error = "Please fill in all required fields.";
     } else {
-        $stmt = db()->prepare("UPDATE users SET bio = ?, interests = ?, investment_appetite = ?, onboarding_completed = 1 WHERE id = ?");
+        $stmt = db()->prepare("UPDATE users SET bio = ?, interests = ?, investment_appetite = ?, country = ?, onboarding_completed = 1 WHERE id = ?");
         try {
-            $stmt->execute([$bio, $interests, $investment_appetite, $_SESSION['user_id']]);
+            $stmt->execute([$bio, $interests, $investment_appetite, $country, $_SESSION['user_id']]);
             header("Location: dashboard.php");
             exit;
         } catch (PDOException $e) {
@@ -68,6 +70,16 @@ $interests_options = ['Tech', 'Sustainability', 'Healthcare', 'Fintech', 'Educat
         <div style="margin-bottom: 25px;">
             <label style="display: block; margin-bottom: 8px; font-size: 14px; font-weight: 500;">Investment Bio (Max 250 characters)</label>
             <textarea name="bio" required maxlength="250" style="width: 100%; padding: 12px; border-radius: 12px; background: var(--surface-color); border: 1px solid var(--border-color); color: #fff; height: 120px; resize: none;" placeholder="E.g. Angel investor focused on climate tech and early-stage SaaS..."></textarea>
+        </div>
+
+        <div style="margin-bottom: 25px;">
+            <label style="display: block; margin-bottom: 8px; font-size: 14px; font-weight: 500;">Country of Residence</label>
+            <select name="country" required style="width: 100%; padding: 12px; border-radius: 12px; background: var(--surface-color); border: 1px solid var(--border-color); color: #fff;">
+                <option value="">Select a country...</option>
+                <?php foreach ($countries as $c): ?>
+                    <option value="<?= htmlspecialchars($c) ?>"><?= htmlspecialchars($c) ?></option>
+                <?php endforeach; ?>
+            </select>
         </div>
 
         <div style="margin-bottom: 25px;">

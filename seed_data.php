@@ -38,7 +38,8 @@ $founders = [
         'graduation_year' => 2018,
         'bio' => 'Former software engineer at Google with a passion for logistics and AI.',
         'interests' => 'AI, Logistics, E-commerce',
-        'country' => 'USA',
+        'country' => 'United States of America',
+        'cv_url' => 'assets/docs/cvs/placeholder.pdf',
         'skills' => 'Python, TensorFlow, Cloud Architecture',
         'years_experience' => 5,
         'previous_startup_exp' => 1,
@@ -72,7 +73,8 @@ $founders = [
         'graduation_year' => 2015,
         'bio' => 'Marine biologist turned entrepreneur.',
         'interests' => 'Sustainability, Marine Biology',
-        'country' => 'UK',
+        'country' => 'United Kingdom',
+        'cv_url' => 'assets/docs/cvs/placeholder.pdf',
         'skills' => 'Biochemistry, Product Development',
         'years_experience' => 8,
         'previous_startup_exp' => 0,
@@ -107,6 +109,7 @@ $founders = [
         'bio' => 'Finance veteran with 10 years in investment banking.',
         'interests' => 'Fintech, Banking, Blockchain',
         'country' => 'Italy',
+        'cv_url' => 'assets/docs/cvs/placeholder.pdf',
         'skills' => 'Financial Modeling, Compliance',
         'years_experience' => 12,
         'previous_startup_exp' => 1,
@@ -151,12 +154,12 @@ $investors = [
         'bio' => 'Angel investor with a background in SaaS.',
         'interests' => 'SaaS, B2B',
         'investment_appetite' => '$50k - $250k',
-        'country' => 'USA'
+        'country' => 'United States of America'
     ]
 ];
 
-$stmt_user = $db->prepare("INSERT INTO users (full_name, email, password, role, university, graduation_year, bio, interests, country, skills, years_experience, previous_startup_exp, investment_appetite, verified, onboarding_completed) 
-                            VALUES (:full_name, :email, :password, :role, :university, :graduation_year, :bio, :interests, :country, :skills, :years_experience, :previous_startup_exp, :investment_appetite, 1, 1)");
+$stmt_user = $db->prepare("INSERT INTO users (full_name, email, password, role, university, graduation_year, bio, interests, country, cv_url, skills, years_experience, previous_startup_exp, investment_appetite, verified, onboarding_completed) 
+                            VALUES (:full_name, :email, :password, :role, :university, :graduation_year, :bio, :interests, :country, :cv_url, :skills, :years_experience, :previous_startup_exp, :investment_appetite, 1, 1)");
 
 $stmt_startup = $db->prepare("INSERT INTO startups (
     name, description, founder_id, funding_target, status, 
@@ -171,9 +174,18 @@ $stmt_startup = $db->prepare("INSERT INTO startups (
     :cofounder_equity_pct, :cofounder_equity_type, :cofounder_responsibilities, :desired_cofounder_experience, :cofounder_commitment, :other_partnership_details,
     :current_cash_balance, :burn_rate, :outstanding_debt, :accounts_receivable_payable,
     'assets/docs/financials/placeholder.pdf', 'assets/docs/financials/placeholder.pdf', 'assets/docs/financials/placeholder.pdf', 'assets/docs/financials/placeholder.pdf', 'assets/docs/financials/placeholder.pdf', 'assets/docs/financials/placeholder.pdf',
-    :recommended_return_rate, :founder_return_rate");
+    :recommended_return_rate, :founder_return_rate)");
 
 $stmt_round = $db->prepare("INSERT INTO funding_rounds (startup_id, funding_goal, status) VALUES (:startup_id, :funding_goal, 'Active')");
+
+// Create CV directory if not exists
+if (!is_dir('assets/docs/cvs/')) {
+    mkdir('assets/docs/cvs/', 0777, true);
+}
+// Create placeholder CV if not exists
+if (!file_exists('assets/docs/cvs/placeholder.pdf')) {
+    file_put_contents('assets/docs/cvs/placeholder.pdf', '%PDF-1.4 Placeholder CV');
+}
 
 echo "Seeding founders...\n";
 foreach ($founders as $f) {
@@ -187,6 +199,7 @@ foreach ($founders as $f) {
         ':bio' => $f['bio'],
         ':interests' => $f['interests'],
         ':country' => $f['country'],
+        ':cv_url' => $f['cv_url'] ?? NULL,
         ':skills' => $f['skills'],
         ':years_experience' => $f['years_experience'],
         ':previous_startup_exp' => $f['previous_startup_exp'],
@@ -226,7 +239,7 @@ foreach ($founders as $f) {
             ':startup_id' => $startup_id,
             ':funding_goal' => $f['funding_target']
         ]);
-        echo "Created founder {$f['full_name']} and startup {$f['startup_name']}\n";
+        echo "Created founder {" . $f['full_name'] . "} and startup {" . $f['startup_name'] . "}\n";
     }
 }
 
@@ -242,13 +255,14 @@ foreach ($investors as $i) {
         ':bio' => $i['bio'],
         ':interests' => $i['interests'],
         ':country' => $i['country'],
+        ':cv_url' => NULL,
         ':skills' => NULL,
         ':years_experience' => 0,
         ':previous_startup_exp' => 0,
         ':investment_appetite' => $i['investment_appetite']
     ]);
     if ($db->lastInsertId()) {
-        echo "Created investor {$i['full_name']}\n";
+        echo "Created investor {" . $i['full_name'] . "}\n";
     }
 }
 

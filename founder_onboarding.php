@@ -18,6 +18,7 @@ if ($user['onboarding_completed']) {
 }
 
 $error = '';
+$countries = require 'includes/countries.php';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $degree_program = trim($_POST['degree_program'] ?? '');
@@ -163,7 +164,12 @@ $all_industries = ['AI & Machine Learning', 'Fintech', 'SaaS', 'Climate Tech', '
             </div>
             <div class="form-group">
                 <label>Country of Residence</label>
-                <input type="text" name="country" placeholder="e.g. United Kingdom" required>
+                <select name="country" required>
+                    <option value="">Select a country...</option>
+                    <?php foreach ($countries as $c): ?>
+                        <option value="<?= htmlspecialchars($c) ?>"><?= htmlspecialchars($c) ?></option>
+                    <?php endforeach; ?>
+                </select>
             </div>
             <div style="display: flex; justify-content: flex-end; margin-top: 30px;">
                 <button type="button" class="btn btn-primary" onclick="nextStep(2)">Next: Professional Info</button>
