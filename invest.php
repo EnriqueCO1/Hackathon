@@ -30,8 +30,6 @@ if ($startup['round_status'] !== 'Active') {
     die("This startup does not have an active funding round.");
 }
 
-$remaining = (float)($startup['funding_goal'] - $startup['funding_raised']);
-
 $error = '';
 $success = '';
 
@@ -47,9 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($amount <= 0) {
         $error = "Please enter a valid investment amount.";
     } elseif ($amount > $investor_balance) {
-        $error = "Insufficient funds in your money pot. Please add funds first. You currently have £" . number_format($investor_balance, 2) . ".";
-    } elseif ($amount > $remaining && $remaining > 0) {
-        $error = "The investment amount (£" . number_format($amount) . ") exceeds the remaining funding goal of £" . number_format($remaining) . ".";
+        $error = "Insufficient funds in your money pot. Please add funds first.";
     } else {
         db()->beginTransaction();
         try {
@@ -75,13 +71,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Add to founder
             $stmt = db()->prepare("UPDATE users SET balance = balance + ? WHERE id = ?");
             $stmt->execute([$amount, $startup['founder_id']]);
-
-            // 5. Log transactions
-            $stmt = db()->prepare("INSERT INTO wallet_transactions (user_id, amount, type, description) VALUES (?, ?, 'investment_out', ?)");
-            $stmt->execute([$investor_id, $amount, "Investment in " . $startup['name']]);
-
-            $stmt = db()->prepare("INSERT INTO wallet_transactions (user_id, amount, type, description) VALUES (?, ?, 'investment_in', ?)");
-            $stmt->execute([$startup['founder_id'], $amount, "Investment received from investor for " . $startup['name']]);
 
             db()->commit();
             $success = "Investment of £" . number_format($amount) . " confirmed successfully! Funds moved to the founder's pot.";
@@ -141,6 +130,9 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
                     <span style="color: #999;">Already Raised</span>
                     <span style="font-weight: 700;">£<?= number_format($startup['funding_raised']) ?></span>
                 </div>
+                <?php 
+                    $remaining = $startup['funding_goal'] - $startup['funding_raised'];
+                ?>
                 <div style="display: flex; justify-content: space-between; padding-top: 15px; border-top: 1px solid rgba(255,255,255,0.05);">
                     <span style="color: #999;">Remaining</span>
                     <span style="font-weight: 900; color: var(--accent-blue);">£<?= number_format(max(0, $remaining)) ?></span>
