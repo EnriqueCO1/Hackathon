@@ -26,7 +26,7 @@ $stmt = db()->prepare("SELECT id FROM startup_followers WHERE user_id = ? AND st
 $stmt->execute([$user_id, $startup_id]);
 $isFollowing = $stmt->fetch();
 
-// Actions: follow/unfollow, invest, post_update
+// Actions: follow/unfollow, invest, post_update, finish_round, cancel_round
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     if ($_POST['action'] === 'follow') {
         $stmt = db()->prepare("INSERT IGNORE INTO startup_followers (user_id, startup_id) VALUES (?, ?)");
@@ -43,8 +43,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             $stmt->execute([$startup_id]);
             $round = $stmt->fetch();
             if ($round) {
-                $stmt = db()->prepare("INSERT INTO investments (investor_id, startup_id, amount, status) VALUES (?, ?, ?, 'approved')");
-                $stmt->execute([$user_id, $startup_id, $amount]);
+                $stmt = db()->prepare("INSERT INTO investments (investor_id, startup_id, funding_round_id, amount, status) VALUES (?, ?, ?, ?, 'approved')");
+                $stmt->execute([$user_id, $startup_id, $round['id'], $amount]);
                 
                 $stmt = db()->prepare("UPDATE funding_rounds SET funding_raised = funding_raised + ? WHERE id = ?");
                 $stmt->execute([$amount, $round['id']]);
@@ -83,6 +83,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             }
             $success = "Update posted successfully!";
         }
+    } elseif ($_POST['action'] === 'finish_round' && $user['role'] === 'founder' && $startup['founder_id'] == $user_id) {
+        $stmt = db()->prepare("UPDATE funding_rounds SET status = 'Closed' WHERE startup_id = ? AND status = 'Active'");
+        $stmt->execute([$startup_id]);
+        $success = "Funding round successfully closed!";
+    } elseif ($_POST['action'] === 'cancel_round' && $user['role'] === 'founder' && $startup['founder_id'] == $user_id) {
+        db()->beginTransaction();
+        try {
+            // Find active round
+            $stmt = db()->prepare("SELECT id FROM funding_rounds WHERE startup_id = ? AND status = 'Active'");
+            $stmt->execute([$startup_id]);
+            $round = $stmt->fetch();
+            
+            if ($round) {
+                // Cancel round
+                $stmt = db()->prepare("UPDATE funding_rounds SET status = 'Cancelled' WHERE id = ?");
+                $stmt->execute([$round['id']]);
+                
+                // Refund all investments in this round
+                $stmt = db()->prepare("UPDATE investments SET status = 'Refunded' WHERE funding_round_id = ?");
+                $stmt->execute([$round['id']]);
+                
+                // Deduct from startup total raised
+                $stmt = db()->prepare("SELECT SUM(amount) as total FROM investments WHERE funding_round_id = ? AND status = 'Refunded'");
+                $stmt->execute([$round['id']]);
+                $totalRefunded = $stmt->fetch()['total'] ?? 0;
+                
+                $stmt = db()->prepare("UPDATE startups SET funding_raised = GREATEST(0, funding_raised - ?) WHERE id = ?");
+                $stmt->execute([$totalRefunded, $startup_id]);
+                
+                db()->commit();
+                $success = "Funding round cancelled and all investments marked for refund.";
+                
+                // Refresh data
+                $stmt = db()->prepare("SELECT * FROM startups WHERE id = ?");
+                $stmt->execute([$startup_id]);
+                $startup = $stmt->fetch();
+            } else {
+                db()->rollBack();
+                $error = "No active round found to cancel.";
+            }
+        } catch (Exception $e) {
+            db()->rollBack();
+            $error = "Error: " . $e->getMessage();
+        }
     }
 }
 
@@ -100,7 +144,7 @@ if ($canSeeHistory) {
         SELECT i.*, u.full_name as investor_name, u.profile_photo as investor_photo
         FROM investments i 
         JOIN users u ON i.investor_id = u.id 
-        WHERE i.startup_id = ? AND i.status = 'approved'
+        WHERE i.startup_id = ? AND i.status != 'rejected'
         ORDER BY i.created_at DESC
     ");
     $stmt->execute([$startup_id]);
@@ -222,8 +266,12 @@ if ($canSeeHistory) {
                                         </div>
                                     </div>
                                     <div style="text-align: right;">
-                                        <div style="font-weight: 800; font-size: 18px; color: var(--accent-blue);">£<?= number_format($inv['amount']) ?></div>
-                                        <div style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px;">Investment</div>
+                                        <div style="font-weight: 800; font-size: 18px; color: <?= $inv['status'] === 'Refunded' ? '#ff5555' : 'var(--accent-blue)' ?>;">
+                                            <?= $inv['status'] === 'Refunded' ? '-' : '' ?>£<?= number_format($inv['amount']) ?>
+                                        </div>
+                                        <div style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px;">
+                                            <?= $inv['status'] === 'Refunded' ? 'Refunded' : 'Investment' ?>
+                                        </div>
                                     </div>
                                 </div>
                             <?php endforeach; ?>
@@ -290,7 +338,7 @@ if ($canSeeHistory) {
                 <div style="display: flex; justify-content: space-between; align-items: center;">
                     <div>
                         <div style="font-weight: 700;"><?= count($fundingHistory) ?></div>
-                        <div style="font-size: 11px; color: var(--text-secondary);">Investors</div>
+                        <div style="font-size: 11px; color: var(--text-secondary);">Investments</div>
                     </div>
                     <div>
                         <div style="font-weight: 700;"><?= $startup['followers_count'] ?? 0 ?></div>
@@ -327,11 +375,30 @@ if ($canSeeHistory) {
                             <button type="submit" class="btn btn-primary" style="width: 100%; padding: 15px; font-weight: 700; font-size: 16px;">Back this Venture</button>
                         </form>
                     <?php elseif ($user['role'] === 'founder' && $startup['founder_id'] == $user_id): ?>
-                        <div style="background: rgba(0,0,0,0.2); padding: 15px; border-radius: 12px; font-size: 13px; color: var(--text-secondary); line-height: 1.5;">
+                        <div style="background: rgba(0,0,0,0.2); padding: 15px; border-radius: 12px; font-size: 13px; color: var(--text-secondary); line-height: 1.5; margin-bottom: 20px;">
                             <i class="fas fa-info-circle"></i> This is your active funding round. Share the link with potential investors to reach your goal.
+                        </div>
+                        <div style="display: flex; flex-direction: column; gap: 10px;">
+                            <form method="POST" onsubmit="return confirm('Are you sure you want to finish this round early? Future investments will be disabled until you start a new round.')">
+                                <input type="hidden" name="action" value="finish_round">
+                                <button type="submit" class="btn btn-outline" style="width: 100%; border-color: var(--accent-blue); color: var(--accent-blue);"><i class="fas fa-check-circle"></i> Finish Round Early</button>
+                            </form>
+                            <form method="POST" onsubmit="return confirm('DANGER: This will cancel the current round and mark all investments as REFUNDED. This cannot be undone. Proceed?')">
+                                <input type="hidden" name="action" value="cancel_round">
+                                <button type="submit" class="btn btn-outline" style="width: 100%; border-color: #ff5555; color: #ff5555;"><i class="fas fa-times-circle"></i> Cancel & Refund All</button>
+                            </form>
                         </div>
                     <?php endif; ?>
                 </section>
+            <?php else: ?>
+                <?php if ($user['role'] === 'founder' && $startup['founder_id'] == $user_id): ?>
+                    <section class="card" style="margin-bottom: 30px; text-align: center; border: 2px dashed var(--border-color);">
+                        <i class="fas fa-plus-circle" style="font-size: 32px; color: var(--accent-blue); margin-bottom: 15px; opacity: 0.5;"></i>
+                        <h4 style="margin: 0 0 10px 0;">No Active Round</h4>
+                        <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 20px;">Ready to raise more capital?</p>
+                        <a href="start_funding.php?id=<?= $startup_id ?>" class="btn btn-primary" style="width: 100%;">Start New Round</a>
+                    </section>
+                <?php endif; ?>
             <?php endif; ?>
 
             <section class="card">
