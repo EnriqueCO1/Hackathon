@@ -1,50 +1,53 @@
 <?php
+require_once 'db/config.php';
+require_once 'ai/LocalAIApi.php';
+
 session_start();
+
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'founder') {
-    header("Location: login.php");
+    header('Location: login.php');
     exit;
 }
 
-require_once __DIR__ . '/db/config.php';
-require_once __DIR__ . '/ai/LocalAIApi.php';
-
 $error = '';
 $success = '';
+$startup_id = $_GET['id'] ?? null;
 $existingStartup = null;
 
-$startup_id = (int)($_GET['id'] ?? 0);
-if ($startup_id > 0) {
+if ($startup_id) {
     $stmt = db()->prepare("SELECT * FROM startups WHERE id = ? AND founder_id = ?");
     $stmt->execute([$startup_id, $_SESSION['user_id']]);
     $existingStartup = $stmt->fetch();
+    if (!$existingStartup) {
+        header('Location: dashboard.php');
+        exit;
+    }
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // Basic Info
-    $name = trim($_POST['name'] ?? '');
-    $legal_name = trim($_POST['legal_name'] ?? '');
-    $country = trim($_POST['country'] ?? '');
-    $industry = trim($_POST['industry'] ?? '');
-    $sub_industry = trim($_POST['sub_industry'] ?? '');
-    $business_model = trim($_POST['business_model'] ?? '');
-    $product_service = trim($_POST['product_service'] ?? '');
-    $operational_stage = trim($_POST['operational_stage'] ?? '');
+    $name = $_POST['name'] ?? '';
+    $legal_name = $_POST['legal_name'] ?? '';
+    $country = $_POST['country'] ?? '';
+    $industry = $_POST['industry'] ?? '';
+    $sub_industry = $_POST['sub_industry'] ?? '';
+    $business_model = $_POST['business_model'] ?? '';
+    $product_service = $_POST['product_service'] ?? '';
+    $operational_stage = $_POST['operational_stage'] ?? '';
+    
+    // Co-founder matching fields
+    $cofounder_equity_pct = $_POST['cofounder_equity_pct'] ?? '';
+    $cofounder_equity_type = $_POST['cofounder_equity_type'] ?? '';
+    $cofounder_responsibilities = $_POST['cofounder_responsibilities'] ?? '';
+    $desired_cofounder_experience = $_POST['desired_cofounder_experience'] ?? '';
+    $cofounder_commitment = $_POST['cofounder_commitment'] ?? '';
+    $other_partnership_details = $_POST['other_partnership_details'] ?? '';
 
-    // Co-founder Matching
-    $cofounder_equity_pct = trim($_POST['cofounder_equity_pct'] ?? '');
-    $cofounder_equity_type = trim($_POST['cofounder_equity_type'] ?? '');
-    $cofounder_responsibilities = trim($_POST['cofounder_responsibilities'] ?? '');
-    $desired_cofounder_experience = trim($_POST['desired_cofounder_experience'] ?? '');
-    $cofounder_commitment = trim($_POST['cofounder_commitment'] ?? '');
-    $other_partnership_details = trim($_POST['other_partnership_details'] ?? '');
-
-    // Current Financials
+    // Financial stats
     $current_cash_balance = (float)($_POST['current_cash_balance'] ?? 0);
-    $outstanding_debt = trim($_POST['outstanding_debt'] ?? '');
-    $accounts_receivable_payable = trim($_POST['accounts_receivable_payable'] ?? '');
     $burn_rate = (float)($_POST['burn_rate'] ?? 0);
+    $outstanding_debt = $_POST['outstanding_debt'] ?? '';
+    $accounts_receivable_payable = $_POST['accounts_receivable_payable'] ?? '';
 
-    // File Uploads
     $upload_dir = 'assets/docs/financials/';
     if (!is_dir($upload_dir)) {
         mkdir($upload_dir, 0775, true);
@@ -55,8 +58,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'doc_balance_sheets',
         'doc_cash_flow_statements',
         'doc_revenue_breakdown',
-        'doc_gross_margin',
-        'doc_opex_breakdown'
+        'doc_gross_margin'
     ];
 
     $uploaded_paths = [];
@@ -120,7 +122,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     name = ?, legal_name = ?, country = ?, industry = ?, sub_industry = ?, business_model = ?, product_service = ?, operational_stage = ?,
                     cofounder_equity_pct = ?, cofounder_equity_type = ?, cofounder_responsibilities = ?, desired_cofounder_experience = ?, cofounder_commitment = ?, other_partnership_details = ?,
                     current_cash_balance = ?, outstanding_debt = ?, accounts_receivable_payable = ?, burn_rate = ?,
-                    doc_income_statements = ?, doc_balance_sheets = ?, doc_cash_flow_statements = ?, doc_revenue_breakdown = ?, doc_gross_margin = ?, doc_opex_breakdown = ?,
+                    doc_income_statements = ?, doc_balance_sheets = ?, doc_cash_flow_statements = ?, doc_revenue_breakdown = ?, doc_gross_margin = ?,
                     recommended_return_rate = ?
                     WHERE id = ? AND founder_id = ?");
 
@@ -129,7 +131,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $cofounder_equity_pct, $cofounder_equity_type, $cofounder_responsibilities, $desired_cofounder_experience, $cofounder_commitment, $other_partnership_details,
                     $current_cash_balance, $outstanding_debt, $accounts_receivable_payable, $burn_rate,
                     $uploaded_paths['doc_income_statements'], $uploaded_paths['doc_balance_sheets'], $uploaded_paths['doc_cash_flow_statements'], 
-                    $uploaded_paths['doc_revenue_breakdown'], $uploaded_paths['doc_gross_margin'], $uploaded_paths['doc_opex_breakdown'],
+                    $uploaded_paths['doc_revenue_breakdown'], $uploaded_paths['doc_gross_margin'],
                     $recommended_return_rate, $existingStartup['id'], $_SESSION['user_id']
                 ]);
                 $final_id = $existingStartup['id'];
@@ -138,16 +140,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     name, legal_name, country, industry, sub_industry, business_model, product_service, operational_stage,
                     cofounder_equity_pct, cofounder_equity_type, cofounder_responsibilities, desired_cofounder_experience, cofounder_commitment, other_partnership_details,
                     current_cash_balance, outstanding_debt, accounts_receivable_payable, burn_rate,
-                    doc_income_statements, doc_balance_sheets, doc_cash_flow_statements, doc_revenue_breakdown, doc_gross_margin, doc_opex_breakdown,
+                    doc_income_statements, doc_balance_sheets, doc_cash_flow_statements, doc_revenue_breakdown, doc_gross_margin,
                     founder_id, recommended_return_rate, status
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'private')");
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'private')");
 
                 $stmt->execute([
                     $name, $legal_name, $country, $industry, $sub_industry, $business_model, $product_service, $operational_stage,
                     $cofounder_equity_pct, $cofounder_equity_type, $cofounder_responsibilities, $desired_cofounder_experience, $cofounder_commitment, $other_partnership_details,
                     $current_cash_balance, $outstanding_debt, $accounts_receivable_payable, $burn_rate,
                     $uploaded_paths['doc_income_statements'], $uploaded_paths['doc_balance_sheets'], $uploaded_paths['doc_cash_flow_statements'], 
-                    $uploaded_paths['doc_revenue_breakdown'], $uploaded_paths['doc_gross_margin'], $uploaded_paths['doc_opex_breakdown'],
+                    $uploaded_paths['doc_revenue_breakdown'], $uploaded_paths['doc_gross_margin'],
                     $_SESSION['user_id'], $recommended_return_rate
                 ]);
                 $final_id = db()->lastInsertId();
@@ -155,99 +157,108 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             db()->commit();
             $success = "Startup profile saved successfully! Recommended return rate: " . number_format($recommended_return_rate, 2) . "%";
-            header("refresh:2;url=startup_details.php?id=" . $final_id);
+            
+            // Refresh local data
+            $stmt = db()->prepare("SELECT * FROM startups WHERE id = ?");
+            $stmt->execute([$final_id]);
+            $existingStartup = $stmt->fetch();
+            
         } catch (Exception $e) {
             db()->rollBack();
-            $error = "Error: " . $e->getMessage();
+            $error = "Database error: " . $e->getMessage();
         }
     }
 }
-
-$platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
 ?>
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title><?= $existingStartup ? 'Edit Profile' : 'Step 1: Setup Startup Profile' ?> — <?= htmlspecialchars($platformName) ?></title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="assets/css/custom.css?v=<?php echo time(); ?>">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <meta charset="UTF-8">
+    <title><?= $existingStartup ? 'Edit' : 'Create' ?> Startup Profile | Venture Capitalist</title>
+    <link rel="stylesheet" href="assets/css/custom.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 </head>
-<body style="padding: 60px 20px; background: #0f0f13;">
+<body style="background: var(--bg-color); color: #fff;">
 
-<div class="container" style="max-width: 900px; margin: 0 auto;">
-    <div class="card" style="padding: 40px;">
-        <h1 style="font-size: 32px; font-weight: 800; margin-bottom: 10px;"><?= $existingStartup ? 'Edit Startup Profile' : 'Step 1: Company Profile Setup' ?></h1>
-        <p style="color: var(--text-secondary); margin-bottom: 30px;">
-            <?= $existingStartup ? 'Update your venture details below.' : 'This information is required to establish your startup entity and calculate investor return projections.' ?>
-        </p>
+<div class="container" style="padding: 40px 20px;">
+    <div style="max-width: 800px; margin: 0 auto;">
+        <h1 style="font-weight: 900; font-size: 32px; margin-bottom: 30px;"><?= $existingStartup ? 'Edit' : 'Create' ?> Startup Profile</h1>
 
         <?php if ($error): ?>
-            <div style="background: rgba(255, 0, 0, 0.1); border: 1px solid rgba(255, 0, 0, 0.3); color: #ff5555; padding: 15px; border-radius: 12px; margin-bottom: 25px;">
-                <i class="fas fa-exclamation-circle" style="margin-right: 8px;"></i> <?= htmlspecialchars($error) ?>
+            <div style="background: rgba(255, 59, 48, 0.1); color: #ff3b30; padding: 15px; border-radius: 12px; border: 1px solid #ff3b30; margin-bottom: 25px;">
+                <i class="fas fa-exclamation-circle"></i> <?= $error ?>
             </div>
         <?php endif; ?>
 
         <?php if ($success): ?>
-            <div style="background: rgba(0, 255, 0, 0.1); border: 1px solid rgba(0, 255, 0, 0.3); color: #55ff55; padding: 15px; border-radius: 12px; margin-bottom: 25px;">
-                <i class="fas fa-check-circle" style="margin-right: 8px;"></i> <?= htmlspecialchars($success) ?>
+            <div style="background: rgba(76, 217, 100, 0.1); color: #4cd964; padding: 15px; border-radius: 12px; border: 1px solid #4cd964; margin-bottom: 25px;">
+                <i class="fas fa-check-circle"></i> <?= $success ?>
+                <div style="margin-top: 10px;">
+                    <a href="startup_details.php?id=<?= $final_id ?>" class="btn btn-secondary" style="padding: 8px 15px; font-size: 13px;">View Live Profile</a>
+                </div>
             </div>
-        <?php else: ?>
-            <form method="POST" enctype="multipart/form-data">
-                
-                <h3 style="margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; font-size: 18px;"><i class="fas fa-info-circle"></i> 1. Basic Company Information</h3>
+        <?php endif; ?>
+
+        <?php if (!$success || $existingStartup): ?>
+            <form method="POST" enctype="multipart/form-data" class="card" style="padding: 30px; border-radius: 24px;">
+                <h3 style="margin-top: 0; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; font-size: 18px;"><i class="fas fa-info-circle"></i> 1. Basic Company Information</h3>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px;">
                     <div>
-                        <label>Startup Name *</label>
+                        <label>Public Name (Marketing) *</label>
                         <input type="text" name="name" required value="<?= htmlspecialchars($existingStartup['name'] ?? '') ?>">
                     </div>
                     <div>
-                        <label>Registered Legal Name *</label>
+                        <label>Legal Entity Name *</label>
                         <input type="text" name="legal_name" required value="<?= htmlspecialchars($existingStartup['legal_name'] ?? '') ?>">
                     </div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px;">
                     <div>
                         <label>Country of Incorporation *</label>
                         <input type="text" name="country" required value="<?= htmlspecialchars($existingStartup['country'] ?? '') ?>">
                     </div>
                     <div>
-                        <label>Industry *</label>
+                        <label>Primary Industry *</label>
                         <select name="industry" required>
-                            <?php $ind = $existingStartup['industry'] ?? ''; ?>
-                            <option value="">Select Industry</option>
-                            <option value="Fintech" <?= $ind == 'Fintech' ? 'selected' : '' ?>>Fintech</option>
-                            <option value="Healthtech" <?= $ind == 'Healthtech' ? 'selected' : '' ?>>Healthtech</option>
-                            <option value="Edtech" <?= $ind == 'Edtech' ? 'selected' : '' ?>>Edtech</option>
-                            <option value="SaaS" <?= $ind == 'SaaS' ? 'selected' : '' ?>>SaaS</option>
-                            <option value="AI & Robotics" <?= $ind == 'AI & Robotics' ? 'selected' : '' ?>>AI & Robotics</option>
-                            <option value="Clean Energy" <?= $ind == 'Clean Energy' ? 'selected' : '' ?>>Clean Energy</option>
-                            <option value="Other" <?= $ind == 'Other' ? 'selected' : '' ?>>Other</option>
+                            <option value="">Select...</option>
+                            <option value="FinTech" <?= ($existingStartup['industry'] ?? '') === 'FinTech' ? 'selected' : '' ?>>FinTech</option>
+                            <option value="HealthTech" <?= ($existingStartup['industry'] ?? '') === 'HealthTech' ? 'selected' : '' ?>>HealthTech</option>
+                            <option value="SaaS" <?= ($existingStartup['industry'] ?? '') === 'SaaS' ? 'selected' : '' ?>>SaaS</option>
+                            <option value="E-commerce" <?= ($existingStartup['industry'] ?? '') === 'E-commerce' ? 'selected' : '' ?>>E-commerce</option>
+                            <option value="CleanTech" <?= ($existingStartup['industry'] ?? '') === 'CleanTech' ? 'selected' : '' ?>>CleanTech</option>
+                            <option value="EdTech" <?= ($existingStartup['industry'] ?? '') === 'EdTech' ? 'selected' : '' ?>>EdTech</option>
+                            <option value="Other" <?= ($existingStartup['industry'] ?? '') === 'Other' ? 'selected' : '' ?>>Other</option>
                         </select>
                     </div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px;">
                     <div>
-                        <label>Sub-Industry *</label>
-                        <input type="text" name="sub_industry" required value="<?= htmlspecialchars($existingStartup['sub_industry'] ?? '') ?>">
+                        <label>Sub-Industry / Niche</label>
+                        <input type="text" name="sub_industry" value="<?= htmlspecialchars($existingStartup['sub_industry'] ?? '') ?>" placeholder="e.g. AI-driven logistics">
                     </div>
                     <div>
-                        <label>Operational Stage *</label>
-                        <select name="operational_stage" required>
-                            <?php $stage = $existingStartup['operational_stage'] ?? ''; ?>
-                            <option value="">Select Stage</option>
-                            <option value="Idea" <?= $stage == 'Idea' ? 'selected' : '' ?>>Idea / Concept</option>
-                            <option value="MVP" <?= $stage == 'MVP' ? 'selected' : '' ?>>MVP (Minimum Viable Product)</option>
-                            <option value="Pre-revenue" <?= $stage == 'Pre-revenue' ? 'selected' : '' ?>>Pre-revenue (Early Traction)</option>
-                            <option value="Revenue-generating" <?= $stage == 'Revenue-generating' ? 'selected' : '' ?>>Revenue-generating</option>
-                            <option value="Scaling" <?= $stage == 'Scaling' ? 'selected' : '' ?>>Scaling / Growth</option>
+                        <label>Business Model *</label>
+                        <select name="business_model" required>
+                            <option value="">Select...</option>
+                            <option value="B2B" <?= ($existingStartup['business_model'] ?? '') === 'B2B' ? 'selected' : '' ?>>B2B</option>
+                            <option value="B2C" <?= ($existingStartup['business_model'] ?? '') === 'B2C' ? 'selected' : '' ?>>B2C</option>
+                            <option value="Marketplace" <?= ($existingStartup['business_model'] ?? '') === 'Marketplace' ? 'selected' : '' ?>>Marketplace</option>
+                            <option value="SaaS" <?= ($existingStartup['business_model'] ?? '') === 'SaaS' ? 'selected' : '' ?>>SaaS Subscription</option>
                         </select>
                     </div>
                 </div>
                 <div style="margin-bottom: 20px;">
-                    <label>Business Model Description *</label>
-                    <textarea name="business_model" required style="height: 80px;"><?= htmlspecialchars($existingStartup['business_model'] ?? '') ?></textarea>
+                    <label>Operational Stage *</label>
+                    <select name="operational_stage" required>
+                        <option value="">Select...</option>
+                        <option value="Pre-revenue" <?= ($existingStartup['operational_stage'] ?? '') === 'Pre-revenue' ? 'selected' : '' ?>>Pre-revenue / Prototype</option>
+                        <option value="Early-traction" <?= ($existingStartup['operational_stage'] ?? '') === 'Early-traction' ? 'selected' : '' ?>>Early Traction (Paying customers)</option>
+                        <option value="Growth" <?= ($existingStartup['operational_stage'] ?? '') === 'Growth' ? 'selected' : '' ?>>Growth (Consistent MRR)</option>
+                        <option value="Scale" <?= ($existingStartup['operational_stage'] ?? '') === 'Scale' ? 'selected' : '' ?>>Scaling (National/International)</option>
+                    </select>
                 </div>
                 <div style="margin-bottom: 30px;">
-                    <label>Product/Service Description *</label>
+                    <label>Briefly describe your Product/Service *</label>
                     <textarea name="product_service" required style="height: 80px;"><?= htmlspecialchars($existingStartup['product_service'] ?? '') ?></textarea>
                 </div>
 
@@ -310,8 +321,7 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
                         'doc_balance_sheets' => 'Balance Sheets',
                         'doc_cash_flow_statements' => 'Cash Flow Statements',
                         'doc_revenue_breakdown' => 'Revenue Breakdown',
-                        'doc_gross_margin' => 'Gross Margin Data',
-                        'doc_opex_breakdown' => 'OpEx Breakdown'
+                        'doc_gross_margin' => 'Gross Margin Data'
                     ];
                     foreach ($doc_labels as $f_name => $label):
                     ?>
