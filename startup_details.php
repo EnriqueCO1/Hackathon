@@ -1,153 +1,166 @@
 <?php
-require_once 'db/config.php';
 session_start();
+require_once 'db/config.php';
 
-$startup_id = $_GET['id'] ?? null;
-if (!$startup_id) {
+if (!isset($_SESSION['user_id'])) {
+    header('Location: login.php');
+    exit;
+}
+
+$startupId = $_GET['id'] ?? null;
+if (!$startupId) {
     header('Location: startups.php');
     exit;
 }
 
-// Fetch startup details
-$stmt = db()->prepare("SELECT s.*, u.full_name as founder_name 
-                      FROM startups s 
-                      JOIN users u ON s.founder_id = u.id 
-                      WHERE s.id = ?");
-$stmt->execute([$startup_id]);
+$stmt = db()->prepare("SELECT * FROM startups WHERE id = ?");
+$stmt->execute([$startupId]);
 $startup = $stmt->fetch();
 
 if (!$startup) {
-    header('Location: startups.php');
-    exit;
+    die("Startup not found.");
 }
 
-// Fetch funding history
-$stmt = db()->prepare("SELECT i.*, u.full_name as investor_name 
-                      FROM investments i 
-                      JOIN users u ON i.investor_id = u.id 
-                      WHERE i.startup_id = ? 
-                      ORDER BY i.created_at DESC");
-$stmt->execute([$startup_id]);
-$fundingHistory = $stmt->fetchAll();
+// Check if user is the founder or an investor
+$isFounder = ($_SESSION['user_id'] == $startup['founder_id']);
+$isInvestor = ($_SESSION['user_role'] == 'investor');
 
-// Check if user is the founder
-$isFounder = isset($_SESSION['user_id']) && $_SESSION['user_id'] == $startup['founder_id'];
-$isInvestor = isset($_SESSION['user_id']) && $_SESSION['role'] === 'investor';
-
-// For investors, check if they can see history (maybe only after some interaction?)
-// For now, let everyone see.
-$canSeeHistory = true;
-
-// Handle following
-$isFollowing = false;
-if (isset($_SESSION['user_id'])) {
-    $stmt = db()->prepare("SELECT 1 FROM startup_followers WHERE startup_id = ? AND user_id = ?");
-    $stmt->execute([$startup_id, $_SESSION['user_id']]);
-    $isFollowing = (bool)$stmt->fetch();
+// Basic permissions check
+if (!$isFounder && $startup['status'] === 'private' && !$isInvestor) {
+    die("You do not have permission to view this profile.");
 }
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
-    if (!isset($_SESSION['user_id'])) {
-        header('Location: login.php');
-        exit;
-    }
-
-    if ($_POST['action'] === 'follow') {
-        if ($isFollowing) {
-            $stmt = db()->prepare("DELETE FROM startup_followers WHERE startup_id = ? AND user_id = ?");
-            $stmt->execute([$startup_id, $_SESSION['user_id']]);
-            $stmt = db()->prepare("UPDATE startups SET followers_count = followers_count - 1 WHERE id = ?");
-            $stmt->execute([$startup_id]);
-        } else {
-            $stmt = db()->prepare("INSERT INTO startup_followers (startup_id, user_id) VALUES (?, ?)");
-            $stmt->execute([$startup_id, $_SESSION['user_id']]);
-            $stmt = db()->prepare("UPDATE startups SET followers_count = followers_count + 1 WHERE id = ?");
-            $stmt->execute([$startup_id]);
-        }
-        header("Location: startup_details.php?id=$startup_id");
-        exit;
-    }
+// Fetch funding history if investor
+$canSeeHistory = $isFounder || $isInvestor;
+$fundingHistory = [];
+if ($canSeeHistory) {
+    $stmt = db()->prepare("SELECT i.*, u.name as investor_name FROM investments i JOIN users u ON i.investor_id = u.id WHERE i.startup_id = ? ORDER BY i.created_at DESC");
+    $stmt->execute([$startupId]);
+    $fundingHistory = $stmt->fetchAll();
 }
+
+// Fetch founders
+$stmt = db()->prepare("SELECT name FROM users WHERE id = ?");
+$stmt->execute([$startup['founder_id']]);
+$founder = $stmt->fetch();
 
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title><?= htmlspecialchars($startup['name']) ?> | Venture Capitalist</title>
+    <title><?= htmlspecialchars($startup['name']) ?> | Startup Details</title>
     <link rel="stylesheet" href="assets/css/custom.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/dist/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <style>
-        .doc-link {
+        :root {
+            --accent-blue: #00f2ff;
+            --surface-color: #1a1a1a;
+            --text-secondary: #999;
+            --border-color: rgba(255,255,255,0.1);
+        }
+        .card {
+            background: var(--surface-color);
+            border: 1px solid var(--border-color);
+            border-radius: 24px;
+            padding: 35px;
+            position: relative;
+            overflow: hidden;
+        }
+        .section-title {
+            font-size: 20px;
+            font-weight: 800;
+            margin-bottom: 25px;
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 12px;
+        }
+        .data-label {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+        .doc-link {
+            background: rgba(255,255,255,0.05);
             padding: 12px 20px;
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid var(--border-color);
             border-radius: 12px;
             text-decoration: none;
             color: #fff;
+            display: flex;
+            align-items: center;
+            gap: 10px;
             font-size: 14px;
             transition: all 0.2s;
+            border: 1px solid var(--border-color);
         }
         .doc-link:hover {
-            background: rgba(255, 255, 255, 0.1);
-            border-color: var(--accent-blue);
+            background: rgba(255,255,255,0.1);
             transform: translateY(-2px);
         }
-        .data-label { color: var(--text-secondary); font-size: 12px; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .invest-btn {
+            background: var(--accent-blue);
+            color: #000;
+            padding: 16px 32px;
+            border-radius: 14px;
+            text-decoration: none;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            transition: all 0.3s;
+            box-shadow: 0 8px 24px rgba(0, 242, 255, 0.3);
+        }
+        .invest-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 12px 32px rgba(0, 242, 255, 0.4);
+        }
     </style>
 </head>
-<body style="background: var(--bg-color); color: #fff;">
+<body style="background: #000; color: #fff;">
 
-<div style="background: linear-gradient(to right, #001f3f, #000); padding: 60px 0; border-bottom: 1px solid var(--border-color);">
-    <div class="container">
-        <div style="display: flex; justify-content: space-between; align-items: flex-end;">
+<div class="container" style="padding: 60px 20px;">
+    <div style="max-width: 900px; margin: 0 auto;">
+        
+        <!-- Header Section -->
+        <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 50px;">
             <div>
-                <a href="startups.php" style="color: var(--accent-blue); text-decoration: none; font-size: 14px; margin-bottom: 20px; display: inline-block;">
-                    <i class="fas fa-arrow-left"></i> Back to Discover
-                </a>
-                <div style="display: flex; align-items: center; gap: 20px;">
-                    <div style="width: 80px; height: 80px; background: var(--surface-color); border-radius: 20px; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 900; color: var(--accent-blue); border: 2px solid var(--border-color);">
-                        <?= substr($startup['name'], 0, 1) ?>
-                    </div>
-                    <div>
-                        <h1 style="margin: 0; font-size: 42px; font-weight: 900;"><?= htmlspecialchars($startup['name']) ?></h1>
-                        <div style="display: flex; gap: 15px; margin-top: 10px; color: var(--text-secondary);">
-                            <span><i class="fas fa-industry"></i> <?= htmlspecialchars($startup['industry']) ?></span>
-                            <span><i class="fas fa-map-marker-alt"></i> <?= htmlspecialchars($startup['country']) ?></span>
-                            <span><i class="fas fa-users"></i> <?= $startup['followers_count'] ?> Followers</span>
-                        </div>
-                    </div>
+                <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 15px;">
+                    <span style="background: rgba(0, 242, 255, 0.1); color: var(--accent-blue); padding: 6px 14px; border-radius: 100px; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase;">
+                        <?= htmlspecialchars($startup['industry']) ?>
+                    </span>
+                    <span style="color: var(--text-secondary); font-size: 13px;">
+                        <i class="fas fa-map-marker-alt"></i> <?= htmlspecialchars($startup['country']) ?>
+                    </span>
                 </div>
+                <h1 style="font-size: 48px; font-weight: 900; margin: 0; line-height: 1.1; letter-spacing: -1px;">
+                    <?= htmlspecialchars($startup['name']) ?>
+                </h1>
+                <p style="color: var(--text-secondary); margin-top: 10px; font-size: 16px;">
+                    Founded by <span style="color: #fff; font-weight: 700;"><?= htmlspecialchars($founder['name']) ?></span>
+                </p>
             </div>
-            <div style="display: flex; gap: 10px;">
-                <form method="POST">
-                    <input type="hidden" name="action" value="follow">
-                    <button type="submit" class="btn <?= $isFollowing ? 'btn-secondary' : 'btn-primary' ?>" style="padding: 12px 25px; border-radius: 12px;">
-                        <i class="fas <?= $isFollowing ? 'fa-check' : 'fa-plus' ?>"></i> <?= $isFollowing ? 'Following' : 'Follow' ?>
-                    </button>
-                </form>
-                <?php if ($isInvestor): ?>
-                    <a href="messages.php?start_chat=<?= $startup['founder_id'] ?>&startup_id=<?= $startup['id'] ?>" class="btn btn-secondary" style="padding: 12px 25px; border-radius: 12px; text-decoration: none; display: inline-flex; align-items: center; gap: 8px;">
-                        <i class="fas fa-envelope"></i> Contact Founder
-                    </a>
-                <?php endif; ?>
-                <?php if ($isFounder): ?>
-                    <a href="create_startup.php?id=<?= $startup['id'] ?>" class="btn btn-secondary" style="padding: 12px 25px; border-radius: 12px; text-decoration: none;">
-                        <i class="fas fa-edit"></i> Edit Profile
-                    </a>
-                <?php endif; ?>
+            
+            <?php if ($isInvestor): ?>
+            <div style="display: flex; gap: 15px;">
+                <a href="messages.php?startup_id=<?= $startup['id'] ?>" style="background: rgba(255,255,255,0.05); border: 1px solid var(--border-color); color: #fff; padding: 16px 24px; border-radius: 14px; text-decoration: none; font-weight: 700; display: inline-flex; align-items: center; gap: 10px;">
+                    <i class="far fa-comment-dots"></i> Message Founder
+                </a>
+                <a href="invest.php?id=<?= $startup['id'] ?>" class="invest-btn">
+                    <i class="fas fa-rocket"></i> Invest Now
+                </a>
             </div>
+            <?php elseif ($isFounder): ?>
+            <a href="create_startup.php" style="background: rgba(255,255,255,0.05); border: 1px solid var(--border-color); color: #fff; padding: 16px 24px; border-radius: 14px; text-decoration: none; font-weight: 700; display: inline-flex; align-items: center; gap: 10px;">
+                <i class="fas fa-edit"></i> Edit Profile
+            </a>
+            <?php endif; ?>
         </div>
-    </div>
-</div>
 
-<div class="container" style="padding: 40px 0; display: grid; grid-template-columns: 2fr 1fr; gap: 40px;">
-    <div>
+        <!-- Product & Vision -->
         <section class="card" style="margin-bottom: 40px;">
-            <h2 class="section-title"><i class="fas fa-info-circle" style="color: var(--accent-blue);"></i> Executive Summary</h2>
+            <h2 class="section-title"><i class="fas fa-eye" style="color: var(--accent-blue);"></i> Product & Vision</h2>
             <p style="font-size: 18px; line-height: 1.6; color: rgba(255,255,255,0.9);">
                 <?= nl2br(htmlspecialchars($startup['product_service'])) ?>
             </p>
@@ -230,6 +243,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     <div style="font-size: 11px; color: var(--text-secondary); margin-top: 5px;">Target annual dividend yield set by founder</div>
                 </div>
             </div>
+            <?php if (!empty($startup['recommended_return_reasoning'])): ?>
+                <div style="margin-top: 20px; padding: 15px; background: rgba(255,255,255,0.03); border-radius: 12px; border: 1px solid rgba(0, 242, 255, 0.1); font-size: 13px; line-height: 1.5; color: rgba(255,255,255,0.8);">
+                    <div style="font-weight: 700; margin-bottom: 5px; color: var(--accent-blue); text-transform: uppercase; font-size: 10px; letter-spacing: 0.5px;">Calculation Reasoning</div>
+                    <?= htmlspecialchars($startup['recommended_return_reasoning']) ?>
+                </div>
+            <?php endif; ?>
         </section>
 
         <!-- Funding History Section -->
@@ -249,12 +268,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                                         <span style="font-weight: 800; color: var(--accent-blue);"><?= substr($inv['investor_name'], 0, 1) ?></span>
                                     </div>
                                     <div>
-                                        <div style="font-weight: 700; font-size: 16px;"><?= htmlspecialchars($inv['investor_name']) ?></div>
+                                        <div style="font-weight: 700;"><?= htmlspecialchars($inv['investor_name']) ?></div>
                                         <div style="font-size: 12px; color: var(--text-secondary);"><?= date('M d, Y', strtotime($inv['created_at'])) ?></div>
                                     </div>
                                 </div>
                                 <div style="text-align: right;">
-                                    <div style="font-weight: 800; font-size: 18px; color: var(--accent-blue);">£<?= number_format($inv['amount']) ?></div>
+                                    <div style="font-weight: 900; color: #fff; font-size: 18px;">£<?= number_format($inv['amount']) ?></div>
+                                    <div style="font-size: 12px; color: var(--accent-blue); font-weight: 700;"><?= $inv['equity_pct'] ?>% Equity</div>
                                 </div>
                             </div>
                         <?php endforeach; ?>
@@ -263,61 +283,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             </section>
         <?php endif; ?>
     </div>
-
-    <div>
-        <!-- Sidebar with Financial Stats -->
-        <section class="card" style="margin-bottom: 30px; border-left: 4px solid var(--accent-blue);">
-            <h4 style="margin-top: 0; color: var(--text-secondary); text-transform: uppercase; font-size: 12px; letter-spacing: 1px;">Venture Financials</h4>
-            <div style="margin: 20px 0;">
-                <div style="font-size: 32px; font-weight: 900; color: var(--text-primary);">£<?= number_format($startup['funding_raised']) ?></div>
-                <div style="font-size: 13px; color: var(--text-secondary);">Total Raised All-Time</div>
-            </div>
-            <div style="height: 1px; background: var(--border-color); margin: 20px 0;"></div>
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
-                <div>
-                    <div style="font-weight: 700;"><?= count($fundingHistory) ?></div>
-                    <div style="font-size: 11px; color: var(--text-secondary);">Investors</div>
-                </div>
-                <div style="text-align: right;">
-                    <div style="font-weight: 700;">£<?= number_format($startup['funding_goal']) ?></div>
-                    <div style="font-size: 11px; color: var(--text-secondary);">Current Goal</div>
-                </div>
-            </div>
-            
-            <div style="margin-top: 25px;">
-                <div style="height: 8px; background: rgba(255,255,255,0.05); border-radius: 10px; overflow: hidden;">
-                    <div style="width: <?= min(100, ($startup['funding_raised'] / ($startup['funding_goal'] ?: 1)) * 100) ?>%; height: 100%; background: var(--accent-blue);"></div>
-                </div>
-                <div style="display: flex; justify-content: space-between; font-size: 11px; margin-top: 8px; color: var(--text-secondary);">
-                    <span><?= number_format(($startup['funding_raised'] / ($startup['funding_goal'] ?: 1)) * 100, 1) ?>% Funded</span>
-                    <span>£<?= number_format(max(0, $startup['funding_goal'] - $startup['funding_raised'])) ?> Left</span>
-                </div>
-            </div>
-
-            <?php if ($isInvestor): ?>
-                <a href="portfolio.php?invest_id=<?= $startup_id ?>" class="btn btn-primary" style="width: 100%; margin-top: 25px; padding: 15px; border-radius: 12px; text-decoration: none; display: block; text-align: center; font-weight: 800;">
-                    Invest Now
-                </a>
-            <?php endif; ?>
-        </section>
-
-        <section class="card">
-            <h4 style="margin-top: 0; color: var(--text-secondary); text-transform: uppercase; font-size: 12px; letter-spacing: 1px;">The Founder</h4>
-            <div style="display: flex; align-items: center; gap: 15px; margin: 20px 0;">
-                <div style="width: 50px; height: 50px; border-radius: 15px; background: var(--surface-color); display: flex; align-items: center; justify-content: center; border: 1px solid var(--border-color);">
-                    <i class="fas fa-user-tie" style="color: var(--accent-blue);"></i>
-                </div>
-                <div>
-                    <div style="font-weight: 700; font-size: 16px;"><?= htmlspecialchars($startup['founder_name']) ?></div>
-                    <div style="font-size: 12px; color: var(--text-secondary);">Founder & CEO</div>
-                </div>
-            </div>
-            <div style="font-size: 14px; line-height: 1.5; color: var(--text-secondary);">
-                Managed and verified by Venture Capitalist Platform.
-            </div>
-        </section>
-    </div>
 </div>
+
+<footer style="padding: 60px 0; border-top: 1px solid var(--border-color); margin-top: 100px; text-align: center;">
+    <p style="color: var(--text-secondary); font-size: 14px;">&copy; <?= date('Y') ?> Venture Capitalist Platform. All rights reserved.</p>
+</footer>
 
 </body>
 </html>
