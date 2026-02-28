@@ -106,7 +106,6 @@ $stmt = db()->prepare("
     WHERE role = 'founder' 
     AND id != ? 
     AND onboarding_completed = 1
-    AND looking_for_cofounder = 1
     AND id NOT IN (SELECT swiped_id FROM swipes WHERE swiper_id = ?)
     LIMIT 50
 ");
