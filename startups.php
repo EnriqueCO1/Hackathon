@@ -15,12 +15,25 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
 
 $myStartups = [];
 if ($user['role'] === 'founder') {
-    $stmt = db()->prepare("SELECT * FROM startups WHERE founder_id = ? ORDER BY created_at DESC");
+    $stmt = db()->prepare("
+        SELECT s.*, fr.funding_goal as active_goal, fr.funding_raised as active_raised, fr.status as round_status 
+        FROM startups s 
+        LEFT JOIN funding_rounds fr ON s.id = fr.startup_id AND fr.status = 'Active'
+        WHERE s.founder_id = ? 
+        ORDER BY s.created_at DESC
+    ");
     $stmt->execute([$_SESSION['user_id']]);
     $myStartups = $stmt->fetchAll();
 } else {
-    // Investors see all public startups
-    $stmt = db()->prepare("SELECT s.*, u.full_name as founder_name FROM startups s JOIN users u ON s.founder_id = u.id WHERE s.status = 'public' ORDER BY s.created_at DESC");
+    // Investors see all public startups and their active round if any
+    $stmt = db()->prepare("
+        SELECT s.*, u.full_name as founder_name, fr.funding_goal as active_goal, fr.funding_raised as active_raised, fr.status as round_status 
+        FROM startups s 
+        LEFT JOIN users u ON s.founder_id = u.id 
+        LEFT JOIN funding_rounds fr ON s.id = fr.startup_id AND fr.status = 'Active'
+        WHERE s.status = 'public' 
+        ORDER BY s.created_at DESC
+    ");
     $stmt->execute();
     $myStartups = $stmt->fetchAll();
 }
@@ -80,17 +93,21 @@ if ($user['role'] === 'founder') {
                 <?php endif; ?>
             </div>
         <?php else: ?>
-            <?php foreach ($myStartups as $startup): ?>
+            <?php foreach ($myStartups as $startup): 
+                $goal = $startup['active_goal'] ?? $startup['funding_target'];
+                $raised = $startup['active_raised'] ?? $startup['funding_raised'];
+                $progress = round(($raised / ($goal ?: 1)) * 100);
+            ?>
                 <div class="card">
                     <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 15px;">
                         <div>
                             <h3 style="margin: 0;"><?= htmlspecialchars($startup['name']) ?></h3>
                             <?php if ($user['role'] === 'investor'): ?>
-                                <div style="font-size: 12px; color: var(--text-secondary); margin-top: 4px;">by <?= htmlspecialchars($startup['founder_name']) ?></div>
+                                <div style="font-size: 12px; color: var(--text-secondary); margin-top: 4px;">by <?= $startup['founder_name'] ? htmlspecialchars($startup['founder_name']) : 'Account Deleted' ?></div>
                             <?php endif; ?>
                         </div>
                         <span style="font-size: 10px; text-transform: uppercase; padding: 4px 8px; background: rgba(0, 242, 255, 0.1); color: var(--accent-blue); border-radius: 4px; border: 1px solid rgba(0, 242, 255, 0.3);">
-                            <?= htmlspecialchars($startup['status']) ?>
+                            <?= $startup['round_status'] === 'Active' ? 'Active Round' : 'No Active Round' ?>
                         </span>
                     </div>
                     <p style="font-size: 14px; color: var(--text-secondary); margin-bottom: 25px; line-height: 1.6;">
@@ -99,20 +116,20 @@ if ($user['role'] === 'founder') {
                     <div style="margin-bottom: 20px;">
                         <div style="display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 8px;">
                             <span>Progress</span>
-                            <span><?= round(($startup['funding_raised'] / ($startup['funding_target'] ?: 1)) * 100) ?>%</span>
+                            <span><?= $progress ?>%</span>
                         </div>
                         <div style="width: 100%; height: 8px; background: var(--border-color); border-radius: 4px; overflow: hidden;">
-                            <div style="width: <?= min(100, ($startup['funding_raised'] / ($startup['funding_target'] ?: 1)) * 100) ?>%; height: 100%; background: var(--gradient-primary);"></div>
+                            <div style="width: <?= min(100, $progress) ?>%; height: 100%; background: var(--gradient-primary);"></div>
                         </div>
                     </div>
                     <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border-color); padding-top: 20px;">
                         <div>
                             <div style="font-size: 10px; color: var(--text-secondary); text-transform: uppercase;">Raised</div>
-                            <div style="font-weight: 700; color: #fff;">£<?= number_format($startup['funding_raised'], 0) ?></div>
+                            <div style="font-weight: 700; color: #fff;">£<?= number_format($raised, 0) ?></div>
                         </div>
                         <div>
-                            <div style="font-size: 10px; color: var(--text-secondary); text-transform: uppercase;">Target</div>
-                            <div style="font-weight: 700; color: #fff;">£<?= number_format($startup['funding_target'], 0) ?></div>
+                            <div style="font-size: 10px; color: var(--text-secondary); text-transform: uppercase;">Goal</div>
+                            <div style="font-weight: 700; color: #fff;">£<?= number_format($goal, 0) ?></div>
                         </div>
                         <a href="startup_details.php?id=<?= $startup['id'] ?>" class="btn btn-secondary" style="padding: 8px 16px; font-size: 12px;"><?= $user['role'] === 'founder' ? 'Manage' : 'View' ?></a>
                     </div>

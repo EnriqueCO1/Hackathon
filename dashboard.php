@@ -37,7 +37,14 @@ $myStartups = [];
 $myInvestments = [];
 
 if ($user['role'] === 'founder') {
-    $stmt = db()->prepare("SELECT * FROM startups WHERE founder_id = ? ORDER BY created_at DESC");
+    // Fetch startups and their active round if any
+    $stmt = db()->prepare("
+        SELECT s.*, fr.funding_goal as active_goal, fr.funding_raised as active_raised, fr.status as round_status 
+        FROM startups s 
+        LEFT JOIN funding_rounds fr ON s.id = fr.startup_id AND fr.status = 'Active'
+        WHERE s.founder_id = ? 
+        ORDER BY s.created_at DESC
+    ");
     $stmt->execute([$_SESSION['user_id']]);
     $myStartups = $stmt->fetchAll();
 } else {
@@ -93,7 +100,7 @@ function number_get_formatted($num) {
                 <div class="card" style="margin-bottom: 30px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px;">
                         <h3 style="margin: 0;">My Ventures</h3>
-                        <a href="start_funding.php" class="btn btn-primary" style="padding: 10px 20px; font-size: 14px;">+ Launch Round</a>
+                        <a href="start_funding.php" class="btn btn-primary" style="padding: 10px 20px; font-size: 14px;">+ Launch New Startup</a>
                     </div>
                     
                     <?php if (empty($myStartups)): ?>
@@ -104,18 +111,23 @@ function number_get_formatted($num) {
                         </div>
                     <?php else: ?>
                         <div style="display: grid; grid-template-columns: 1fr; gap: 15px;">
-                            <?php foreach ($myStartups as $startup): ?>
+                            <?php foreach ($myStartups as $startup): 
+                                $goal = $startup['active_goal'] ?? $startup['funding_target'];
+                                $raised = $startup['active_raised'] ?? $startup['funding_raised'];
+                            ?>
                                 <div style="padding: 20px; background: var(--surface-color); border-radius: 16px; border: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; transition: all 0.2s; cursor: pointer;" onclick="window.location.href='startup_details.php?id=<?= $startup['id'] ?>'">
                                     <div>
                                         <div style="font-weight: 600; font-size: 18px; margin-bottom: 4px;"><?= htmlspecialchars($startup['name']) ?></div>
                                         <div style="font-size: 13px; color: var(--text-secondary); display: flex; align-items: center; gap: 10px;">
-                                            <span style="padding: 2px 8px; background: rgba(0, 122, 255, 0.1); color: var(--accent-blue); border-radius: 4px; font-weight: 600;"><?= strtoupper($startup['status']) ?></span>
-                                            <span>Target: £<?= number_get_formatted($startup['funding_target']) ?></span>
+                                            <span style="padding: 2px 8px; background: rgba(0, 122, 255, 0.1); color: var(--accent-blue); border-radius: 4px; font-weight: 600;">
+                                                <?= $startup['round_status'] === 'Active' ? 'ROUND ACTIVE' : 'NO ACTIVE ROUND' ?>
+                                            </span>
+                                            <span>Target: £<?= number_get_formatted($goal) ?></span>
                                         </div>
                                     </div>
                                     <div style="text-align: right;">
-                                        <div style="font-size: 18px; font-weight: 700; color: #fff;">£<?= number_get_formatted($startup['funding_raised']) ?></div>
-                                        <div style="font-size: 12px; color: var(--text-secondary);">Raised so far</div>
+                                        <div style="font-size: 18px; font-weight: 700; color: #fff;">£<?= number_get_formatted($raised) ?></div>
+                                        <div style="font-size: 12px; color: var(--text-secondary);">Raised in round</div>
                                     </div>
                                 </div>
                             <?php endforeach; ?>
@@ -145,7 +157,7 @@ function number_get_formatted($num) {
                                     </div>
                                     <div style="text-align: right;">
                                         <div style="font-size: 18px; font-weight: 700; color: var(--accent-blue);">£<?= number_get_formatted($inv['amount']) ?></div>
-                                        <div style="font-size: 12px; font-weight: 600; color: <?= $inv['status'] === 'approved' ? '#4cd964' : ($inv['status'] === 'rejected' ? '#ff3b30' : '#ffcc00') ?>;">
+                                        <div style="font-size: 12px; font-weight: 600; color: <?= $inv['status'] === 'approved' ? '#4cd964' : ($inv['status'] === 'rejected' ? '#ff3b30' : ($inv['status'] === 'Refunded' ? '#ff9500' : '#ffcc00')) ?>;">
                                             <?= strtoupper($inv['status']) ?>
                                         </div>
                                     </div>
