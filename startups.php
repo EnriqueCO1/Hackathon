@@ -13,15 +13,14 @@ $user = $stmt->fetch();
 
 $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
 
-// Identify Trending Startups (Top 3 in followers or funding this week)
+// Identify Trending Startups (Top 3 in followers or funding)
 $trendingIds = [];
 
 // Top 3 Followed
 $stmt = db()->prepare("
     SELECT s.id
     FROM startups s
-    JOIN startup_followers sf ON s.id = sf.startup_id
-    WHERE sf.created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)
+    LEFT JOIN startup_followers sf ON s.id = sf.startup_id
     GROUP BY s.id
     ORDER BY COUNT(sf.id) DESC
     LIMIT 3
@@ -30,14 +29,11 @@ $stmt->execute();
 $topFollowed = $stmt->fetchAll(PDO::FETCH_COLUMN);
 $trendingIds = array_merge($trendingIds, $topFollowed);
 
-// Top 3 Funded
+// Top 3 Funded (Total)
 $stmt = db()->prepare("
-    SELECT s.id
-    FROM startups s
-    JOIN investments i ON s.id = i.startup_id
-    WHERE i.status = 'approved' AND i.created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)
-    GROUP BY s.id
-    ORDER BY SUM(i.amount) DESC
+    SELECT id
+    FROM startups
+    ORDER BY funding_raised DESC
     LIMIT 3
 ");
 $stmt->execute();
@@ -108,7 +104,10 @@ if ($user['role'] === 'founder') {
 
 <header>
     <div class="container" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-        <div class="logo"><?= htmlspecialchars($platformName) ?></div>
+        <a href="dashboard.php" class="logo-container">
+            <img src="assets/images/logo.svg" alt="<?= htmlspecialchars($platformName) ?> Logo" class="logo-img">
+            <span class="logo-text"><?= htmlspecialchars($platformName) ?></span>
+        </a>
         <nav class="nav-links">
             <?php if ($user['role'] === 'founder'): ?>
                 <a href="startups.php" class="active">My Startups</a>

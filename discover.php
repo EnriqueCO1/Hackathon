@@ -32,14 +32,13 @@ $blocked_by_ids = $stmt->fetchAll(PDO::FETCH_COLUMN);
 $all_blocked = array_unique(array_merge($blocked_ids, $blocked_by_ids));
 $placeholders = empty($all_blocked) ? "0" : implode(',', array_fill(0, count($all_blocked), '?'));
 
-// Leaderboard: Most Followed This Week
+// Leaderboard: Most Followed (All Time)
 $sql = "
     SELECT s.id, s.name, s.description, u.full_name as founder_name, COUNT(sf.id) as followers_count
     FROM startups s
     JOIN users u ON s.founder_id = u.id
-    JOIN startup_followers sf ON s.id = sf.startup_id
-    WHERE sf.created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)
-    AND u.id NOT IN ($placeholders)
+    LEFT JOIN startup_followers sf ON s.id = sf.startup_id
+    WHERE u.id NOT IN ($placeholders)
     GROUP BY s.id
     ORDER BY followers_count DESC
     LIMIT 10
@@ -48,15 +47,12 @@ $stmt = db()->prepare($sql);
 $stmt->execute($all_blocked ?: []);
 $mostFollowed = $stmt->fetchAll();
 
-// Leaderboard: Most Funded This Week
+// Leaderboard: Most Funded (All Time)
 $sql = "
-    SELECT s.id, s.name, s.description, u.full_name as founder_name, SUM(i.amount) as funded_amount
+    SELECT s.id, s.name, s.description, u.full_name as founder_name, s.funding_raised as funded_amount
     FROM startups s
     JOIN users u ON s.founder_id = u.id
-    JOIN investments i ON s.id = i.startup_id
-    WHERE i.status = 'approved' AND i.created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)
-    AND u.id NOT IN ($placeholders)
-    GROUP BY s.id
+    WHERE u.id NOT IN ($placeholders)
     ORDER BY funded_amount DESC
     LIMIT 10
 ";
@@ -120,7 +116,10 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
 
 <header>
     <div class="container" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-        <div class="logo"><?= htmlspecialchars($platformName) ?></div>
+        <a href="dashboard.php" class="logo-container">
+            <img src="assets/images/logo.svg" alt="<?= htmlspecialchars($platformName) ?> Logo" class="logo-img">
+            <span class="logo-text"><?= htmlspecialchars($platformName) ?></span>
+        </a>
         <nav class="nav-links">
             <?php if ($user_role === 'founder'): ?>
                 <a href="startups.php">My Startups</a>
@@ -153,7 +152,7 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
 
     <div class="leaderboard-grid">
         <div class="lb-card">
-            <div class="lb-title"><i class="fas fa-heart" style="color: #ff3b30;"></i> Most Followed</div>
+            <div class="lb-title"><i class="fas fa-heart" style="color: #ff3b30;"></i> Top Followed</div>
             <?php foreach ($mostFollowed as $i => $s): ?>
                 <a href="startup_details.php?id=<?= $s['id'] ?>" class="lb-item">
                     <div class="lb-rank rank-<?= $i+1 ?>"><?= $i+1 ?></div>

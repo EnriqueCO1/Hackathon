@@ -196,6 +196,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     $stmt = db()->prepare("SELECT * FROM funding_rounds WHERE id = ?");
                     $stmt->execute([$activeRound['id']]);
                     $activeRound = $stmt->fetch();
+                    // Refresh startup data to get updated total funding_raised
+                    $stmt = db()->prepare("SELECT * FROM startups WHERE id = ?");
+                    $stmt->execute([$startup_id]);
+                    $startup = $stmt->fetch();
                 } catch (Exception $e) {
                     db()->rollBack();
                     $error = "Investment failed: " . $e->getMessage();
@@ -221,7 +225,10 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
 
 <header>
     <div class="container" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-        <div class="logo"><?= htmlspecialchars($platformName) ?></div>
+        <a href="dashboard.php" class="logo-container">
+            <img src="assets/images/logo.svg" alt="<?= htmlspecialchars($platformName) ?> Logo" class="logo-img">
+            <span class="logo-text"><?= htmlspecialchars($platformName) ?></span>
+        </a>
         <nav class="nav-links">
             <?php if ($user['role'] === 'founder'): ?>
                 <a href="startups.php">My Startups</a>
@@ -388,7 +395,7 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
         <div>
             <section class="card" style="margin-bottom: 30px;">
                 <h3 style="margin-top: 0; margin-bottom: 20px;">Venture Stats</h3>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px;">
                     <div style="background: rgba(255,255,255,0.02); padding: 15px; border-radius: 12px; text-align: center; border: 1px solid var(--border-color);">
                         <div style="color: var(--text-secondary); font-size: 11px; text-transform: uppercase; margin-bottom: 5px; font-weight: 700;">Backers</div>
                         <?php
@@ -407,6 +414,10 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
                         ?>
                         <div style="font-size: 20px; font-weight: 700;"><?= $followerCount ?></div>
                     </div>
+                </div>
+                <div style="background: var(--surface-color); padding: 20px; border-radius: 16px; border: 1px solid var(--border-color); text-align: center;">
+                    <div style="color: var(--text-secondary); font-size: 11px; text-transform: uppercase; margin-bottom: 5px; font-weight: 700;">Total Raised All-Time</div>
+                    <div style="font-size: 28px; font-weight: 900; color: #fff;">£<?= number_format($startup['funding_raised']) ?></div>
                 </div>
             </section>
 
@@ -430,7 +441,8 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
                         </div>
                         <div>
                             <div style="font-weight: 600;"><?= htmlspecialchars($founder['full_name']) ?></div>
-                            <div style="font-size: 13px; color: var(--text-secondary);"><?= htmlspecialchars($founder['university']) ?></div>
+                            <div style="font-size: 13px; color: var(--text-secondary);">
+                                <?= htmlspecialchars($founder['university']) ?></div>
                         </div>
                     </div>
                     <a href="messages.php?chat_with=<?= $founder['id'] ?>&startup_id=<?= $startup_id ?>" class="btn btn-outline" style="width: 100%; text-align: center; display: block; border-radius: 12px; border: 1px solid var(--border-color);">Send Message</a>
