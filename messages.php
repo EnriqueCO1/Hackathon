@@ -125,8 +125,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['content']) && $active
             <?php else: ?>
                 <a href="startups.php">Browse Startups</a>
                 <a href="portfolio.php">Portfolio</a>
+                <a href="discover.php">Discovery Hub</a>
             <?php endif; ?>
-            <a href="discover.php">Discovery Hub</a>
             <a href="messages.php" class="active">Messages</a>
         </nav>
         <div style="display: flex; align-items: center; gap: 15px;">

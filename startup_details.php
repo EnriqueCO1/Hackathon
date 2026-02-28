@@ -135,8 +135,8 @@ if ($canSeeHistory) {
             <?php else: ?>
                 <a href="startups.php">Browse Startups</a>
                 <a href="portfolio.php">Portfolio</a>
+                <a href="discover.php">Discovery Hub</a>
             <?php endif; ?>
-            <a href="discover.php">Discovery Hub</a>
             <a href="messages.php">Messages</a>
         </nav>
         <div style="display: flex; align-items: center; gap: 15px;">

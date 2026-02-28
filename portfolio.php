@@ -52,9 +52,14 @@ foreach ($myInvestments as $inv) {
             <span class="logo-text"><?= htmlspecialchars($platformName) ?></span>
         </a>
         <nav class="nav-links">
-            <a href="startups.php">Browse Startups</a>
-            <a href="portfolio.php" class="active">Portfolio</a>
-            <a href="discover.php">Discovery Hub</a>
+            <?php if ($user['role'] === 'founder'): ?>
+                <a href="startups.php">My Startups</a>
+                <a href="partners.php">Find Partners</a>
+            <?php else: ?>
+                <a href="startups.php">Browse Startups</a>
+                <a href="portfolio.php" class="active">Portfolio</a>
+                <a href="discover.php">Discovery Hub</a>
+            <?php endif; ?>
             <a href="messages.php">Messages</a>
         </nav>
         <div style="display: flex; align-items: center; gap: 15px;">
@@ -100,8 +105,8 @@ foreach ($myInvestments as $inv) {
             <div class="card" style="text-align: center; padding: 80px 20px; border: 1px dashed var(--border-color);">
                 <i class="fas fa-chart-line" style="font-size: 64px; color: var(--accent-blue); opacity: 0.2; margin-bottom: 30px;"></i>
                 <h3>No investments yet</h3>
-                <p style="color: var(--text-secondary);">Start building your portfolio by discovering promising startups.</p>
-                <a href="discover.php" class="btn btn-primary" style="margin-top: 25px;">Discover Startups</a>
+                <p style="color: var(--text-secondary);">Start your journey by backing the next generation of founders.</p>
+                <a href="discover.php" class="btn btn-primary" style="margin-top: 25px;">Go to Discovery Hub</a>
             </div>
         <?php else: ?>
             <?php foreach ($myInvestments as $inv): ?>

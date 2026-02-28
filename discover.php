@@ -11,6 +11,10 @@ $user = $stmt->fetch();
 if (!$user) { header('Location: login.php'); exit; }
 
 $user_role = $user['role'];
+if ($user_role === 'founder') {
+    header('Location: dashboard.php');
+    exit;
+}
 $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
 
 // Leaderboard: Most Followed
@@ -100,8 +104,8 @@ $browseStartups = $stmt->fetchAll();
             <?php else: ?>
                 <a href="startups.php">Browse Startups</a>
                 <a href="portfolio.php">Portfolio</a>
+                <a href="discover.php" class="active">Discovery Hub</a>
             <?php endif; ?>
-            <a href="discover.php" class="active">Discovery Hub</a>
             <a href="messages.php">Messages</a>
         </nav>
         <div style="display: flex; align-items: center; gap: 15px;">
