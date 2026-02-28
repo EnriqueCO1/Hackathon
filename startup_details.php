@@ -248,39 +248,43 @@ if ($canSeeHistory) {
                 <h2 class="section-title"><i class="fas fa-info-circle" style="color: var(--accent-blue);"></i> About the Venture</h2>
                 <div style="margin-bottom: 25px;">
                     <h4 style="margin-bottom: 10px; font-size: 14px; text-transform: uppercase; color: var(--text-secondary); opacity: 0.7;">Business Model</h4>
-                    <p style="font-size: 16px; line-height: 1.6; color: var(--text-secondary);"><?= htmlspecialchars($startup['business_model'] ?: $startup['description']) ?></p>
+                    <p style="font-size: 16px; line-height: 1.6; color: var(--text-secondary);"><?= nl2br(htmlspecialchars($startup['business_model'] ?: $startup['description'])) ?></p>
                 </div>
                 <div>
                     <h4 style="margin-bottom: 10px; font-size: 14px; text-transform: uppercase; color: var(--text-secondary); opacity: 0.7;">Product/Service</h4>
-                    <p style="font-size: 16px; line-height: 1.6; color: var(--text-secondary);"><?= htmlspecialchars($startup['product_service'] ?: 'Details coming soon.') ?></p>
+                    <p style="font-size: 16px; line-height: 1.6; color: var(--text-secondary);"><?= nl2br(htmlspecialchars($startup['product_service'] ?: 'Details coming soon.')) ?></p>
                 </div>
             </section>
 
             <section class="card" style="margin-bottom: 40px;">
-                <h2 class="section-title"><i class="fas fa-chart-pie" style="color: var(--accent-blue);"></i> Equity Structure</h2>
+                <h2 class="section-title"><i class="fas fa-handshake" style="color: var(--accent-blue);"></i> Co-founder Matching & Partnership</h2>
                 <div class="data-grid">
                     <div class="data-item">
-                        <div class="data-label">Total Shares</div>
-                        <div class="data-value"><?= number_format($startup['total_shares'] ?? 0) ?></div>
+                        <div class="data-label">Equity Offered</div>
+                        <div class="data-value"><?= htmlspecialchars($startup['cofounder_equity_pct'] ?: 'N/A') ?></div>
                     </div>
                     <div class="data-item">
-                        <div class="data-label">ESOP Pool</div>
-                        <div class="data-value"><?= number_format($startup['esop_percentage'] ?? 0, 1) ?>%</div>
+                        <div class="data-label">Commitment</div>
+                        <div class="data-value"><?= htmlspecialchars($startup['cofounder_commitment'] ?: 'N/A') ?></div>
+                    </div>
+                    <div class="data-item">
+                        <div class="data-label">Equity Type</div>
+                        <div class="data-value"><?= htmlspecialchars($startup['cofounder_equity_type'] ?: 'N/A') ?></div>
                     </div>
                 </div>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px;">
                     <div class="data-item">
-                        <div class="data-label">Founder Ownership</div>
-                        <div style="font-size: 14px; color: var(--text-secondary);"><?= nl2br(htmlspecialchars($startup['founder_ownership'] ?: 'N/A')) ?></div>
+                        <div class="data-label">Core Responsibilities</div>
+                        <div style="font-size: 14px; color: var(--text-secondary);"><?= nl2br(htmlspecialchars($startup['cofounder_responsibilities'] ?: 'N/A')) ?></div>
                     </div>
                     <div class="data-item">
-                        <div class="data-label">Investor Ownership</div>
-                        <div style="font-size: 14px; color: var(--text-secondary);"><?= nl2br(htmlspecialchars($startup['investor_ownership'] ?: 'N/A')) ?></div>
+                        <div class="data-label">Desired Background</div>
+                        <div style="font-size: 14px; color: var(--text-secondary);"><?= nl2br(htmlspecialchars($startup['desired_cofounder_experience'] ?: 'N/A')) ?></div>
                     </div>
                 </div>
                 <div class="data-item" style="width: 100%;">
-                    <div class="data-label">Convertible Instruments</div>
-                    <div style="font-size: 14px; color: var(--text-secondary);"><?= nl2br(htmlspecialchars($startup['convertible_instruments'] ?: 'None reported.')) ?></div>
+                    <div class="data-label">Other Partnership Details</div>
+                    <div style="font-size: 14px; color: var(--text-secondary);"><?= nl2br(htmlspecialchars($startup['other_partnership_details'] ?: 'None reported.')) ?></div>
                 </div>
             </section>
 
@@ -294,6 +298,18 @@ if ($canSeeHistory) {
                     <div class="data-item">
                         <div class="data-label">Monthly Burn Rate</div>
                         <div class="data-value">£<?= number_format($startup['burn_rate'] ?? 0, 2) ?></div>
+                    </div>
+                </div>
+                <div style="background: rgba(255,255,255,0.02); padding: 15px; border-radius: 12px; margin-bottom: 25px; border: 1px solid var(--border-color);">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                        <div>
+                            <div class="data-label" style="font-size: 10px;">Outstanding Debt</div>
+                            <div style="font-size: 14px;"><?= htmlspecialchars($startup['outstanding_debt'] ?: 'None') ?></div>
+                        </div>
+                        <div>
+                            <div class="data-label" style="font-size: 10px;">Accounts Receivable/Payable</div>
+                            <div style="font-size: 14px;"><?= htmlspecialchars($startup['accounts_receivable_payable'] ?: 'N/A') ?></div>
+                        </div>
                     </div>
                 </div>
                 
@@ -459,6 +475,9 @@ if ($canSeeHistory) {
                     </div>
                 </div>
                 <a href="messages.php?chat_with=<?= $founder['id'] ?>" class="btn btn-secondary" style="width: 100%; margin-top: 20px; padding: 12px; border-radius: 12px;">Send Message</a>
+                <?php if ($user['role'] === 'founder' && $startup['founder_id'] == $user_id): ?>
+                    <a href="create_startup.php?id=<?= $startup_id ?>" class="btn btn-secondary" style="width: 100%; margin-top: 10px; padding: 12px; border-radius: 12px;"><i class="fas fa-edit"></i> Edit Profile</a>
+                <?php endif; ?>
             </section>
         </div>
     </div>
