@@ -3,7 +3,7 @@ session_start();
 require_once 'db/config.php';
 require_once 'ai/LocalAIApi.php';
 
-if (!isset($_SESSION['user_id']) || $_SESSION['user_role'] !== 'founder') {
+if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'founder') {
     header('Location: login.php');
     exit;
 }

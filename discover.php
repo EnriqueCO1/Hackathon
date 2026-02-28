@@ -37,9 +37,9 @@ $stmt = db()->query("
 ");
 $mostFunded = $stmt->fetchAll();
 
-// General Browse
+// General Browse - ONLY Founding Rounds (Active)
 $q = $_GET['q'] ?? '';
-$where = "u.onboarding_completed = 1";
+$where = "fr.status = 'Active'";
 $params = [];
 if ($q) {
     $where .= " AND (s.name LIKE ? OR s.description LIKE ? OR s.industry LIKE ?)";
@@ -49,11 +49,12 @@ if ($q) {
 }
 
 $stmt = db()->prepare("
-    SELECT s.*, u.full_name as founder_name
-    FROM startups s 
+    SELECT s.*, u.full_name as founder_name, fr.funding_goal as active_goal, fr.funding_raised as active_raised
+    FROM funding_rounds fr
+    JOIN startups s ON fr.startup_id = s.id
     JOIN users u ON s.founder_id = u.id 
     WHERE $where 
-    ORDER BY s.created_at DESC 
+    ORDER BY fr.created_at DESC 
     LIMIT 12
 ");
 $stmt->execute($params);
@@ -98,14 +99,9 @@ $browseStartups = $stmt->fetchAll();
             <span class="logo-text"><?= htmlspecialchars($platformName) ?></span>
         </a>
         <nav class="nav-links">
-            <?php if ($user_role === 'founder'): ?>
-                <a href="startups.php">My Startups</a>
-                <a href="partners.php">Find Partners</a>
-            <?php else: ?>
-                <a href="startups.php">Browse Startups</a><a href="funding_rounds.php">Funding Rounds</a>
-                <a href="portfolio.php">Portfolio</a>
-                <a href="discover.php" class="active">Discovery Hub</a>
-            <?php endif; ?>
+            <a href="funding_rounds.php">Founding Rounds</a>
+            <a href="portfolio.php">Portfolio</a>
+            <a href="discover.php" class="active">Discovery Hub</a>
             <a href="messages.php">Messages</a>
         </nav>
         <div style="display: flex; align-items: center; gap: 15px;">
@@ -164,9 +160,9 @@ $browseStartups = $stmt->fetchAll();
     </div>
 
     <div style="margin-bottom: 40px; text-align: center;">
-        <h2 style="margin-bottom: 25px;">Browse All Startups</h2>
+        <h2 style="margin-bottom: 25px;">Founding Rounds</h2>
         <form method="GET" style="display: flex; gap: 10px; max-width: 600px; margin: 0 auto;">
-            <input type="text" name="q" value="<?= htmlspecialchars($q) ?>" placeholder="Search startups..." class="form-control" style="flex: 1; background: var(--surface-color); border: 1px solid var(--border-color); color: #fff; padding: 12px 20px; border-radius: 12px;">
+            <input type="text" name="q" value="<?= htmlspecialchars($q) ?>" placeholder="Search founding rounds..." class="form-control" style="flex: 1; background: var(--surface-color); border: 1px solid var(--border-color); color: #fff; padding: 12px 20px; border-radius: 12px;">
             <button type="submit" class="btn btn-primary">Filter</button>
         </form>
     </div>
@@ -190,7 +186,7 @@ $browseStartups = $stmt->fetchAll();
                     <?php if (!empty($s['industry'])): ?>
                         <span class="badge" style="font-size: 10px;"><?= htmlspecialchars($s['industry']) ?></span>
                     <?php endif; ?>
-                    <span style="font-weight: 700; color: var(--accent-blue);">£<?= number_format($s['funding_raised']) ?></span>
+                    <span style="font-weight: 700; color: var(--accent-blue);">£<?= number_format($s['active_raised']) ?></span>
                 </div>
             </div>
         <?php endforeach; ?>

@@ -140,7 +140,7 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
                 <a href="startups.php">My Startups</a>
                 <a href="partners.php">Find Partners</a>
             <?php else: ?>
-                <a href="startups.php">Browse Startups</a><a href="funding_rounds.php">Funding Rounds</a>
+                <a href="funding_rounds.php">Founding Rounds</a>
                 <a href="portfolio.php">Portfolio</a>
                 <a href="discover.php">Discovery Hub</a>
             <?php endif; ?>

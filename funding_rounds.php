@@ -35,7 +35,7 @@ $activeRounds = $stmt->fetchAll();
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Active Funding Rounds — <?= htmlspecialchars($platformName) ?></title>
+    <title>Founding Rounds — <?= htmlspecialchars($platformName) ?></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -51,8 +51,7 @@ $activeRounds = $stmt->fetchAll();
             <span class="logo-text"><?= htmlspecialchars($platformName) ?></span>
         </a>
         <nav class="nav-links">
-            <a href="startups.php">Browse Startups</a>
-            <a href="funding_rounds.php" class="active">Funding Rounds</a>
+            <a href="funding_rounds.php" class="active">Founding Rounds</a>
             <a href="portfolio.php">Portfolio</a>
             <a href="discover.php">Discovery Hub</a>
             <a href="messages.php">Messages</a>
@@ -75,7 +74,7 @@ $activeRounds = $stmt->fetchAll();
     </div>
 
     <div style="margin-bottom: 40px;">
-        <h1>Active Funding Rounds</h1>
+        <h1>Active Founding Rounds</h1>
         <p style="color: var(--text-secondary);">Direct access to the most promising student startups seeking capital right now.</p>
     </div>
 
@@ -84,8 +83,7 @@ $activeRounds = $stmt->fetchAll();
             <div class="card" style="grid-column: 1 / -1; text-align: center; padding: 80px 20px;">
                 <i class="fas fa-coins" style="font-size: 64px; color: var(--accent-blue); opacity: 0.2; margin-bottom: 30px;"></i>
                 <h3>No active rounds at the moment</h3>
-                <p style="color: var(--text-secondary);">Check back soon for new opportunities or browse all startups.</p>
-                <a href="startups.php" class="btn btn-primary" style="margin-top: 25px;">Browse Startups</a>
+                <p style="color: var(--text-secondary);">Check back soon for new opportunities.</p>
             </div>
         <?php else: ?>
             <?php foreach ($activeRounds as $round): 

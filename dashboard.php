@@ -124,7 +124,7 @@ function number_get_formatted($num) {
                 <a href="startups.php">My Startups</a>
                 <a href="partners.php">Find Partners</a>
             <?php else: ?>
-                <a href="startups.php">Browse Startups</a><a href="funding_rounds.php">Funding Rounds</a>
+                <a href="funding_rounds.php">Founding Rounds</a>
                 <a href="portfolio.php">Portfolio</a>
                 <a href="discover.php">Discovery Hub</a>
             <?php endif; ?>
@@ -212,14 +212,14 @@ function number_get_formatted($num) {
                 <div class="card" style="margin-bottom: 40px; padding: 35px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
                         <h3 style="margin: 0; font-size: 24px; font-weight: 800;">Portfolio Overview</h3>
-                        <a href="startups.php" class="btn btn-primary" style="padding: 12px 24px; font-size: 14px;">Find New Deals</a>
+                        <a href="funding_rounds.php" class="btn btn-primary" style="padding: 12px 24px; font-size: 14px;">Find New Deals</a>
                     </div>
                     
                     <?php if (empty($myInvestments)): ?>
                         <div style="text-align: center; padding: 60px 0; background: rgba(255,255,255,0.02); border-radius: 32px; border: 1px dashed var(--border-color);">
                             <div class="card-icon" style="margin: 0 auto 20px; background: rgba(0, 242, 255, 0.1);"><i class="fas fa-chart-line"></i></div>
                             <p style="color: var(--text-secondary); margin-bottom: 25px; font-size: 18px;">Start backing the next generation of founders.</p>
-                            <a href="startups.php" class="btn btn-primary">Start Investing</a>
+                            <a href="funding_rounds.php" class="btn btn-primary">Start Investing</a>
                         </div>
                     <?php else: ?>
                         <div style="display: grid; grid-template-columns: 1fr; gap: 20px;">
