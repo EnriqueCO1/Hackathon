@@ -109,6 +109,15 @@ function number_get_formatted($num) {
             margin-left: 8px;
             vertical-align: middle;
         }
+        .profile-link-card {
+            text-decoration: none;
+            color: inherit;
+            transition: transform 0.2s;
+            display: block;
+        }
+        .profile-link-card:hover {
+            transform: translateY(-2px);
+        }
     </style>
 </head>
 <body>
@@ -179,7 +188,7 @@ function number_get_formatted($num) {
                                 $raised = $startup['active_raised'] ?? $startup['funding_raised'];
                                 $isTrending = in_array($startup['id'], $trendingIds);
                             ?>
-                                <div class="candidate-card" style="padding: 25px; display: flex; justify-content: space-between; align-items: center;" onclick="window.location.href='startup_details.php?id=<?= $startup['id'] ?>'">
+                                <div class="candidate-card" style="padding: 25px; display: flex; justify-content: space-between; align-items: center; cursor: pointer;" onclick="window.location.href='startup_details.php?id=<?= $startup['id'] ?>'">
                                     <div style="display: flex; align-items: center; gap: 20px;">
                                         <div style="width: 60px; height: 60px; background: var(--gradient-primary); border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 24px; color: #fff; font-weight: 800;">
                                             <?= substr($startup['name'], 0, 1) ?>
@@ -224,7 +233,7 @@ function number_get_formatted($num) {
                     <?php else: ?>
                         <div style="display: grid; grid-template-columns: 1fr; gap: 20px;">
                             <?php foreach ($myInvestments as $inv): ?>
-                                <div class="candidate-card" style="padding: 25px; display: flex; justify-content: space-between; align-items: center;">
+                                <div class="candidate-card" style="padding: 25px; display: flex; justify-content: space-between; align-items: center; cursor: pointer;" onclick="window.location.href='startup_details.php?id=<?= $inv['startup_id'] ?>'">
                                     <div style="display: flex; align-items: center; gap: 20px;">
                                         <div style="width: 60px; height: 60px; background: var(--surface-color); border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 24px; border: 1px solid var(--border-color);">
                                             <i class="fas fa-building" style="opacity: 0.5;"></i>
@@ -259,15 +268,17 @@ function number_get_formatted($num) {
                     <h3 style="margin: 0; font-size: 20px; font-weight: 800;">My Profile</h3>
                     <a href="edit_profile.php" style="color: var(--accent-blue); font-size: 13px; font-weight: 700; text-decoration: none; padding: 6px 14px; background: rgba(0, 242, 255, 0.1); border-radius: 50px;">Edit</a>
                 </div>
-                <div style="display: flex; align-items: center; gap: 20px; margin-bottom: 25px;">
-                    <div style="width: 80px; height: 80px; background: var(--gradient-primary); border-radius: 24px; display: flex; align-items: center; justify-content: center; font-size: 32px; color: #fff; font-weight: 900; box-shadow: 0 15px 30px rgba(0, 122, 255, 0.2);">
-                        <?= substr($user['full_name'], 0, 1) ?>
+                <a href="profile.php?id=<?= $user['id'] ?>" class="profile-link-card">
+                    <div style="display: flex; align-items: center; gap: 20px; margin-bottom: 25px;">
+                        <div style="width: 80px; height: 80px; background: var(--gradient-primary); border-radius: 24px; display: flex; align-items: center; justify-content: center; font-size: 32px; color: #fff; font-weight: 900; box-shadow: 0 15px 30px rgba(0, 122, 255, 0.2);">
+                            <?= substr($user['full_name'], 0, 1) ?>
+                        </div>
+                        <div>
+                            <div style="font-weight: 900; font-size: 22px; letter-spacing: -0.5px;"><?= htmlspecialchars($user['full_name']) ?></div>
+                            <div style="font-size: 14px; color: var(--accent-blue); font-weight: 700; opacity: 0.8;"><?= htmlspecialchars($user['university']) ?></div>
+                        </div>
                     </div>
-                    <div>
-                        <div style="font-weight: 900; font-size: 22px; letter-spacing: -0.5px;"><?= htmlspecialchars($user['full_name']) ?></div>
-                        <div style="font-size: 14px; color: var(--accent-blue); font-weight: 700; opacity: 0.8;"><?= htmlspecialchars($user['university']) ?></div>
-                    </div>
-                </div>
+                </a>
                 <div style="margin-bottom: 25px; font-size: 15px; line-height: 1.6; color: var(--text-secondary);">
                     <?= htmlspecialchars($user['bio'] ?: 'No bio provided yet.') ?>
                 </div>

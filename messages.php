@@ -124,6 +124,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['content']) && $active
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/custom.css?v=<?php echo time(); ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .profile-avatar-link {
+            text-decoration: none;
+            transition: opacity 0.2s;
+        }
+        .profile-avatar-link:hover {
+            opacity: 0.8;
+        }
+    </style>
 </head>
 <body>
 
@@ -149,10 +158,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['content']) && $active
                 <i class="fas fa-bell"></i>
             </a>
             <div style="display: flex; align-items: center; gap: 10px; padding: 5px 12px; background: rgba(255,255,255,0.05); border-radius: 50px; border: 1px solid var(--border-color);">
-                <div style="width: 24px; height: 24px; background: var(--gradient-primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #fff; font-weight: 800;">
-                    <?= substr($user['full_name'], 0, 1) ?>
-                </div>
-                <span style="font-size: 13px; font-weight: 600;"><?= htmlspecialchars(explode(' ', $user['full_name'])[0]) ?></span>
+                <a href="profile.php?id=<?= $user['id'] ?>" style="text-decoration: none; display: flex; align-items: center; gap: 10px;">
+                    <div style="width: 24px; height: 24px; background: var(--gradient-primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #fff; font-weight: 800;">
+                        <?= substr($user['full_name'], 0, 1) ?>
+                    </div>
+                    <span style="font-size: 13px; font-weight: 600; color: #fff;"><?= htmlspecialchars(explode(' ', $user['full_name'])[0]) ?></span>
+                </a>
             </div>
             <a href="logout.php" class="btn btn-secondary" style="padding: 8px 16px; font-size: 12px; border-radius: 10px;">Log Out</a>
         </div>
@@ -184,15 +195,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['content']) && $active
                 </div>
             <?php else: ?>
                 <?php foreach ($conversations as $conv): ?>
-                    <a href="messages.php?chat_with=<?= $conv['other_user_id'] ?>" style="display: flex; align-items: center; gap: 15px; padding: 15px; border-radius: 16px; text-decoration: none; color: inherit; transition: background 0.2s; margin-bottom: 5px; <?= $active_chat_id == $conv['other_user_id'] ? 'background: rgba(255,255,255,0.06); border: 1px solid var(--border-color);' : '' ?>">
-                        <div style="width: 48px; height: 48px; border-radius: 14px; background: var(--surface-color); display: flex; align-items: center; justify-content: center; font-weight: 800; border: 1px solid var(--border-color);">
-                            <?= substr($conv['other_user_name'], 0, 1) ?>
-                        </div>
-                        <div style="flex: 1; overflow: hidden;">
-                            <div style="font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"><?= htmlspecialchars($conv['other_user_name']) ?></div>
-                            <div style="font-size: 12px; color: var(--text-secondary);"><?= ucfirst($conv['other_role']) ?></div>
-                        </div>
-                    </a>
+                    <div style="display: flex; align-items: center; gap: 5px; margin-bottom: 5px;">
+                        <a href="messages.php?chat_with=<?= $conv['other_user_id'] ?>" style="display: flex; align-items: center; gap: 15px; padding: 15px; border-radius: 16px; text-decoration: none; color: inherit; transition: background 0.2s; flex: 1; <?= $active_chat_id == $conv['other_user_id'] ? 'background: rgba(255,255,255,0.06); border: 1px solid var(--border-color);' : '' ?>">
+                            <div style="width: 48px; height: 48px; border-radius: 14px; background: var(--surface-color); display: flex; align-items: center; justify-content: center; font-weight: 800; border: 1px solid var(--border-color);">
+                                <?= substr($conv['other_user_name'], 0, 1) ?>
+                            </div>
+                            <div style="flex: 1; overflow: hidden;">
+                                <div style="font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"><?= htmlspecialchars($conv['other_user_name']) ?></div>
+                                <div style="font-size: 12px; color: var(--text-secondary);"><?= ucfirst($conv['other_role']) ?></div>
+                            </div>
+                        </a>
+                        <a href="profile.php?id=<?= $conv['other_user_id'] ?>" title="View Profile" style="padding: 10px; color: var(--text-secondary);"><i class="fas fa-user-circle"></i></a>
+                    </div>
                 <?php endforeach; ?>
             <?php endif; ?>
         </div>
@@ -210,14 +224,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['content']) && $active
         <?php else: ?>
             <div style="padding: 20px 30px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.02);">
                 <div style="display: flex; align-items: center; gap: 15px;">
-                    <div style="width: 40px; height: 40px; border-radius: 12px; background: var(--surface-color); display: flex; align-items: center; justify-content: center; font-weight: 800; border: 1px solid var(--border-color);">
-                        <?= substr($active_chat_user['full_name'], 0, 1) ?>
-                    </div>
+                    <a href="profile.php?id=<?= $active_chat_user['id'] ?>" class="profile-avatar-link">
+                        <div style="width: 40px; height: 40px; border-radius: 12px; background: var(--surface-color); display: flex; align-items: center; justify-content: center; font-weight: 800; border: 1px solid var(--border-color);">
+                            <?= substr($active_chat_user['full_name'], 0, 1) ?>
+                        </div>
+                    </a>
                     <div>
-                        <div style="font-weight: 700;"><?= htmlspecialchars($active_chat_user['full_name']) ?></div>
+                        <a href="profile.php?id=<?= $active_chat_user['id'] ?>" style="text-decoration: none; color: inherit;"><div style="font-weight: 700;"><?= htmlspecialchars($active_chat_user['full_name']) ?></div></a>
                         <div style="font-size: 12px; color: var(--accent-blue); font-weight: 600;">Online</div>
                     </div>
                 </div>
+                <a href="profile.php?id=<?= $active_chat_user['id'] ?>" class="btn btn-outline" style="padding: 8px 16px; font-size: 12px;">View Profile</a>
             </div>
 
             <div style="flex: 1; overflow-y: auto; padding: 30px; display: flex; flex-direction: column; gap: 15px;" id="chat-scroller">

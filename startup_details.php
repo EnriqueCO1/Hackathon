@@ -18,7 +18,12 @@ if (!$startupId) {
     exit;
 }
 
-$stmt = db()->prepare("SELECT * FROM startups WHERE id = ?");
+$stmt = db()->prepare("
+    SELECT s.*, fr.id as round_id, fr.funding_goal as active_goal, fr.funding_raised as active_raised, fr.status as round_status 
+    FROM startups s 
+    LEFT JOIN funding_rounds fr ON s.id = fr.startup_id AND fr.status = 'Active'
+    WHERE s.id = ?
+");
 $stmt->execute([$startupId]);
 $startup = $stmt->fetch();
 
@@ -39,17 +44,22 @@ if (!$isFounder && $startup['status'] === 'private' && !$isInvestor) {
 $canSeeHistory = $isFounder || $isInvestor;
 $fundingHistory = [];
 if ($canSeeHistory) {
-    $stmt = db()->prepare("SELECT i.*, u.full_name as investor_name FROM investments i JOIN users u ON i.investor_id = u.id WHERE i.startup_id = ? ORDER BY i.created_at DESC");
+    $stmt = db()->prepare("SELECT i.*, u.full_name as investor_name, u.id as investor_user_id FROM investments i JOIN users u ON i.investor_id = u.id WHERE i.startup_id = ? AND i.status != 'rejected' ORDER BY i.created_at DESC");
     $stmt->execute([$startupId]);
     $fundingHistory = $stmt->fetchAll();
 }
 
 // Fetch founders
-$stmt = db()->prepare("SELECT full_name as name FROM users WHERE id = ?");
+$stmt = db()->prepare("SELECT id, full_name as name FROM users WHERE id = ?");
 $stmt->execute([$startup['founder_id']]);
 $founder = $stmt->fetch();
 
 $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
+
+// Calculate progress
+$goal = $startup['active_goal'] ?: 0;
+$raised = $startup['active_raised'] ?: 0;
+$progress = ($goal > 0) ? round(($raised / $goal) * 100) : 0;
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -125,6 +135,21 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
             transform: scale(1.05);
             box-shadow: 0 12px 32px rgba(0, 242, 255, 0.4);
         }
+        .progress-bar-container {
+            width: 100%;
+            height: 12px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 100px;
+            overflow: hidden;
+            margin: 20px 0;
+            border: 1px solid var(--border-color);
+        }
+        .progress-bar-fill {
+            height: 100%;
+            background: var(--gradient-primary);
+            box-shadow: 0 0 15px rgba(0, 242, 255, 0.3);
+            border-radius: 100px;
+        }
     </style>
 </head>
 <body style="background: #000; color: #fff;">
@@ -176,13 +201,13 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
                     <?= htmlspecialchars($startup['name']) ?>
                 </h1>
                 <p style="color: var(--text-secondary); margin-top: 10px; font-size: 16px;">
-                    Founded by <span style="color: #fff; font-weight: 700;"><?= htmlspecialchars($founder['name']) ?></span>
+                    Founded by <a href="profile.php?id=<?= $founder['id'] ?>" style="color: #fff; font-weight: 700; text-decoration: none; border-bottom: 1px dashed var(--accent-blue);"><?= htmlspecialchars($founder['name']) ?></a>
                 </p>
             </div>
             
             <?php if ($isInvestor): ?>
             <div style="display: flex; gap: 15px;">
-                <a href="messages.php?startup_id=<?= $startup['id'] ?>" style="background: rgba(255,255,255,0.05); border: 1px solid var(--border-color); color: #fff; padding: 16px 24px; border-radius: 14px; text-decoration: none; font-weight: 700; display: inline-flex; align-items: center; gap: 10px;">
+                <a href="messages.php?chat_with=<?= $startup['founder_id'] ?>" style="background: rgba(255,255,255,0.05); border: 1px solid var(--border-color); color: #fff; padding: 16px 24px; border-radius: 14px; text-decoration: none; font-weight: 700; display: inline-flex; align-items: center; gap: 10px;">
                     <i class="far fa-comment-dots"></i> Message Founder
                 </a>
                 <a href="invest.php?id=<?= $startup['id'] ?>" class="invest-btn">
@@ -195,6 +220,29 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
             </a>
             <?php endif; ?>
         </div>
+
+        <?php if ($startup['round_status'] === 'Active'): ?>
+        <!-- Funding Progress -->
+        <section class="card" style="margin-bottom: 40px; border-color: rgba(0, 242, 255, 0.3); background: rgba(0, 242, 255, 0.02);">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <h2 class="section-title" style="margin-bottom: 0;"><i class="fas fa-chart-pie" style="color: var(--accent-blue);"></i> Active Funding Round</h2>
+                <span style="font-weight: 800; color: var(--accent-blue);"><?= $progress ?>% Complete</span>
+            </div>
+            <div class="progress-bar-container">
+                <div class="progress-bar-fill" style="width: <?= min(100, $progress) ?>%;"></div>
+            </div>
+            <div style="display: flex; justify-content: space-between; font-weight: 700;">
+                <div>
+                    <div style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase;">Raised</div>
+                    <div style="font-size: 20px;">£<?= number_format($raised) ?></div>
+                </div>
+                <div style="text-align: right;">
+                    <div style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase;">Goal</div>
+                    <div style="font-size: 20px;">£<?= number_format($goal) ?></div>
+                </div>
+            </div>
+        </section>
+        <?php endif; ?>
 
         <!-- Product & Vision -->
         <section class="card" style="margin-bottom: 40px;">
@@ -302,11 +350,13 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
                         <?php foreach ($fundingHistory as $inv): ?>
                             <div style="display: flex; align-items: center; justify-content: space-between; padding: 20px; background: rgba(255,255,255,0.03); border-radius: 18px; border: 1px solid var(--border-color);">
                                 <div style="display: flex; align-items: center; gap: 15px;">
-                                    <div style="width: 45px; height: 45px; border-radius: 12px; background: var(--surface-color); display: flex; align-items: center; justify-content: center;">
-                                        <span style="font-weight: 800; color: var(--accent-blue);"><?= substr($inv['investor_name'], 0, 1) ?></span>
-                                    </div>
+                                    <a href="profile.php?id=<?= $inv['investor_user_id'] ?>" style="text-decoration: none;">
+                                        <div style="width: 45px; height: 45px; border-radius: 12px; background: var(--surface-color); display: flex; align-items: center; justify-content: center;">
+                                            <span style="font-weight: 800; color: var(--accent-blue);"><?= substr($inv['investor_name'], 0, 1) ?></span>
+                                        </div>
+                                    </a>
                                     <div>
-                                        <div style="font-weight: 700;"><?= htmlspecialchars($inv['investor_name']) ?></div>
+                                        <div style="font-weight: 700;"><a href="profile.php?id=<?= $inv['investor_user_id'] ?>" style="color: inherit; text-decoration: none;"><?= htmlspecialchars($inv['investor_name']) ?></a></div>
                                         <div style="font-size: 12px; color: var(--text-secondary);"><?= date('M d, Y', strtotime($inv['created_at'])) ?></div>
                                     </div>
                                 </div>
@@ -323,7 +373,7 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
 </div>
 
 <footer style="padding: 60px 0; border-top: 1px solid var(--border-color); margin-top: 100px; text-align: center;">
-    <p style="color: var(--text-secondary); font-size: 14px;">&copy; <?= date('Y') ?> Venture Capitalist Platform. All rights reserved.</p>
+    <p style="color: var(--text-secondary); font-size: 14px;">&copy; <?= date('Y') ?> Gatsby Capitalist Platform. All rights reserved.</p>
 </footer>
 
 </body>
