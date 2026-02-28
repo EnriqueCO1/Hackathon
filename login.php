@@ -2,6 +2,12 @@
 require_once __DIR__ . '/db/config.php';
 session_start();
 
+// Redirect if already logged in
+if (isset($_SESSION['user_id'])) {
+    header("Location: dashboard.php");
+    exit;
+}
+
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
