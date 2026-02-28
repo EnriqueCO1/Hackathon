@@ -46,8 +46,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         db()->beginTransaction();
         try {
             // Update startup with round-specific settings
-            $stmt = db()->prepare("UPDATE startups SET status = ?, founder_return_rate = ? WHERE id = ?");
-            $stmt->execute([$status, $founder_rate, $startup_id]);
+            // We also update funding_target so that general views show the current target
+            $stmt = db()->prepare("UPDATE startups SET status = ?, founder_return_rate = ?, funding_target = ? WHERE id = ?");
+            $stmt->execute([$status, $founder_rate, $goal, $startup_id]);
 
             // Create the round
             $stmt = db()->prepare("INSERT INTO funding_rounds (startup_id, funding_goal, status) VALUES (?, ?, 'Active')");
@@ -70,7 +71,7 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Step 2: Start Funding Round — <?= htmlspecialchars($platformName) ?></title>
+    <title>Launch Funding Round — <?= htmlspecialchars($platformName) ?></title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/custom.css?v=<?php echo time(); ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -79,7 +80,7 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
 
 <div class="container" style="max-width: 600px; margin: 0 auto;">
     <div class="card" style="padding: 40px;">
-        <h1 style="font-size: 28px; font-weight: 800; margin-bottom: 10px;">Step 2: Launch Funding Round</h1>
+        <h1 style="font-size: 28px; font-weight: 800; margin-bottom: 10px;">Launch Funding Round</h1>
         <p style="color: var(--text-secondary); margin-bottom: 30px;">
             Set your investment targets and return rates for <strong><?= htmlspecialchars($startup['name']) ?></strong>.
         </p>
@@ -92,7 +93,7 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
 
         <?php if ($success): ?>
             <div style="background: rgba(0, 255, 0, 0.1); border: 1px solid rgba(0, 255, 0, 0.3); color: #55ff55; padding: 15px; border-radius: 12px; margin-bottom: 25px;">
-                <?= htmlspecialchars($success) ?>
+                <i class="fas fa-check-circle"></i> <?= htmlspecialchars($success) ?>
             </div>
         <?php else: ?>
             <div style="background: rgba(0, 242, 255, 0.05); border: 1px solid var(--accent-blue); padding: 20px; border-radius: 16px; margin-bottom: 30px; text-align: center;">
@@ -105,12 +106,14 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
                 <div style="margin-bottom: 20px;">
                     <label style="display: block; margin-bottom: 8px; font-weight: 600; font-size: 14px;">Funding Goal (£) *</label>
                     <input type="number" name="funding_goal" min="100" step="100" required placeholder="e.g. 50000" 
+                        value="<?= htmlspecialchars($startup['funding_target'] ?: '') ?>"
                         style="width: 100%; padding: 14px; background: var(--surface-color); border: 1px solid var(--border-color); border-radius: 12px; color: #fff; font-size: 18px; font-weight: 700;">
                 </div>
 
                 <div style="margin-bottom: 25px;">
                     <label style="display: block; margin-bottom: 8px; font-weight: 600; font-size: 14px;">Your Proposed Dividend (%) <span style="font-weight: 400; opacity: 0.6;">(Optional)</span></label>
                     <input type="number" name="founder_return_rate" step="0.1" min="0" max="100" placeholder="e.g. 8.5" 
+                        value="<?= htmlspecialchars($startup['founder_return_rate'] !== null ? $startup['founder_return_rate'] : '') ?>"
                         style="width: 100%; padding: 14px; background: var(--surface-color); border: 1px solid var(--border-color); border-radius: 12px; color: #fff; font-size: 16px;">
                     <small style="color: var(--text-secondary); display: block; margin-top: 8px; line-height: 1.4;">
                         This is the annual return rate you propose to investors. It will be displayed alongside the platform recommendation.
@@ -120,8 +123,8 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
                 <div style="margin-bottom: 30px;">
                     <label style="display: block; margin-bottom: 8px; font-weight: 600; font-size: 14px;">Listing Status</label>
                     <select name="listing_status" style="width: 100%; padding: 14px; background: var(--surface-color); border: 1px solid var(--border-color); border-radius: 12px; color: #fff;">
-                        <option value="public">Public (Visible to all investors)</option>
-                        <option value="private">Private (Only visible via direct link)</option>
+                        <option value="public" <?= $startup['status'] === 'public' ? 'selected' : '' ?>>Public (Visible to all investors)</option>
+                        <option value="private" <?= $startup['status'] === 'private' ? 'selected' : '' ?>>Private (Only visible via direct link)</option>
                     </select>
                 </div>
 

@@ -121,16 +121,16 @@ $myStartups = $stmt->fetchAll();
                 <i class="fas fa-rocket" style="font-size: 64px; color: var(--accent-blue); opacity: 0.2; margin-bottom: 30px;"></i>
                 <h3>No startups found</h3>
                 <p style="color: var(--text-secondary);">Start your journey by listing your first startup or idea.</p>
-                <a href="create_startup.php" class="btn btn-primary" style="margin-top: 25px;">Start Funding Round</a>
+                <a href="create_startup.php" class="btn btn-primary" style="margin-top: 25px;">List First Startup</a>
             </div>
         <?php else: ?>
             <?php foreach ($myStartups as $startup): 
-                $goal = $startup['active_goal'] ?? $startup['funding_target'];
-                $raised = $startup['active_raised'] ?? $startup['funding_raised'];
-                $progress = ($raised > 0 && ($raised / ($goal ?: 1)) * 100 < 1) ? 1 : round(($raised / ($goal ?: 1)) * 100);
+                $goal = $startup['active_goal'] ?: 0;
+                $raised = $startup['active_raised'] ?: 0;
+                $progress = ($goal > 0) ? round(($raised / $goal) * 100) : 0;
                 $isTrending = in_array($startup['id'], $trendingIds);
             ?>
-                <div class="card" style="position: relative;">
+                <div class="card" style="position: relative; display: flex; flex-direction: column;">
                     <?php if ($isTrending): ?>
                         <div class="trending-badge">
                             <i class="fas fa-fire"></i> Trending
@@ -140,22 +140,32 @@ $myStartups = $stmt->fetchAll();
                         <div>
                             <h3 style="margin: 0;"><?= htmlspecialchars($startup['name']) ?></h3>
                         </div>
-                        <span style="font-size: 10px; text-transform: uppercase; padding: 4px 8px; background: rgba(0, 242, 255, 0.1); color: var(--accent-blue); border-radius: 4px; border: 1px solid rgba(0, 242, 255, 0.3);">
-                            <?= $startup['round_status'] === 'Active' ? 'Active Round' : 'No Active Round' ?>
+                        <span style="font-size: 10px; text-transform: uppercase; padding: 4px 8px; background: <?= $startup['round_status'] === 'Active' ? 'rgba(48, 209, 88, 0.1)' : 'rgba(255, 255, 255, 0.05)' ?>; color: <?= $startup['round_status'] === 'Active' ? '#30d158' : '#aaa' ?>; border-radius: 4px; border: 1px solid <?= $startup['round_status'] === 'Active' ? 'rgba(48, 209, 88, 0.3)' : 'rgba(255, 255, 255, 0.1)' ?>;">
+                            <?= $startup['round_status'] === 'Active' ? 'Active Round' : 'Inactive' ?>
                         </span>
                     </div>
                     <p style="font-size: 14px; color: var(--text-secondary); margin-bottom: 25px; line-height: 1.6; height: 42px; overflow: hidden;">
-                        <?= htmlspecialchars(substr($startup['description'], 0, 120)) ?>...
+                        <?= htmlspecialchars(substr($startup['description'], 0, 120)) ?><?= strlen($startup['description']) > 120 ? '...' : '' ?>
                     </p>
-                    <div style="margin-bottom: 10px; font-weight: 600; display: flex; justify-content: space-between; font-size: 13px;">
-                        <span>£<?= number_format($raised) ?> Raised</span>
-                        <span style="color: var(--text-secondary);"><?= $progress ?>%</span>
-                    </div>
-                    <div style="width: 100%; height: 6px; background: var(--border-color); border-radius: 3px; overflow: hidden; margin-bottom: 25px;">
-                        <div style="width: <?= min(100, $progress) ?>%; height: 100%; background: var(--gradient-primary);"></div>
-                    </div>
-                    <div style="display: flex; gap: 10px;">
-                        <a href="startup_details.php?id=<?= $startup['id'] ?>" class="btn btn-outline" style="flex: 1; padding: 10px; font-size: 13px;">View Details</a>
+                    
+                    <?php if ($startup['round_status'] === 'Active'): ?>
+                        <div style="margin-bottom: 10px; font-weight: 600; display: flex; justify-content: space-between; font-size: 13px;">
+                            <span>£<?= number_format($raised) ?> Raised</span>
+                            <span style="color: var(--text-secondary);"><?= $progress ?>%</span>
+                        </div>
+                        <div style="width: 100%; height: 6px; background: var(--border-color); border-radius: 3px; overflow: hidden; margin-bottom: 25px;">
+                            <div style="width: <?= min(100, $progress) ?>%; height: 100%; background: var(--gradient-primary);"></div>
+                        </div>
+                    <?php else: ?>
+                        <div style="margin-bottom: 25px; padding: 15px; background: rgba(255,255,255,0.02); border-radius: 12px; border: 1px dashed var(--border-color); text-align: center;">
+                            <a href="start_funding_round.php?id=<?= $startup['id'] ?>" style="color: var(--accent-blue); text-decoration: none; font-size: 13px; font-weight: 700;">
+                                <i class="fas fa-plus-circle"></i> Launch Funding Round
+                            </a>
+                        </div>
+                    <?php endif; ?>
+
+                    <div style="display: flex; gap: 10px; margin-top: auto;">
+                        <a href="startup_details.php?id=<?= $startup['id'] ?>" class="btn btn-outline" style="flex: 1; padding: 10px; font-size: 13px;">View Profile</a>
                         <a href="create_startup.php?id=<?= $startup['id'] ?>" class="btn btn-secondary" style="padding: 10px; font-size: 13px;"><i class="fas fa-edit"></i></a>
                     </div>
                 </div>
