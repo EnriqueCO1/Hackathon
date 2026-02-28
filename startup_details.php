@@ -164,6 +164,15 @@ if ($canSeeHistory) {
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/custom.css?v=<?php echo time(); ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .section-title { font-size: 24px; font-weight: 800; margin-bottom: 20px; display: flex; align-items: center; gap: 12px; }
+        .data-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 30px; }
+        .data-item { background: rgba(255,255,255,0.03); padding: 20px; border-radius: 16px; border: 1px solid var(--border-color); }
+        .data-label { font-size: 11px; text-transform: uppercase; color: var(--text-secondary); letter-spacing: 1px; margin-bottom: 8px; }
+        .data-value { font-size: 18px; font-weight: 700; color: #fff; }
+        .doc-link { display: flex; align-items: center; gap: 10px; padding: 12px 16px; background: rgba(0, 242, 255, 0.05); border: 1px solid var(--border-color); border-radius: 12px; color: var(--accent-blue); text-decoration: none; font-size: 14px; transition: all 0.2s; }
+        .doc-link:hover { background: rgba(0, 242, 255, 0.1); border-color: var(--accent-blue); }
+    </style>
 </head>
 <body>
 
@@ -215,10 +224,11 @@ if ($canSeeHistory) {
                 </div>
                 <div style="flex: 1;">
                     <h1 style="margin: 0; font-size: 36px;"><?= htmlspecialchars($startup['name']) ?></h1>
-                    <div style="color: var(--text-secondary); display: flex; align-items: center; gap: 10px;">
-                        <span><i class="fas fa-industry"></i> <?= htmlspecialchars($startup['industry'] ?? 'General') ?></span>
-                        <span><i class="fas fa-calendar-alt"></i> Founded <?= date('M Y', strtotime($startup['created_at'])) ?></span>
-                        <span class="badge" style="background: var(--accent-blue); color: #000; padding: 4px 10px; border-radius: 50px; font-size: 11px; font-weight: 700; text-transform: uppercase;"><?= ucfirst($startup['status']) ?></span>
+                    <div style="color: var(--text-secondary); display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                        <span><i class="fas fa-building"></i> <?= htmlspecialchars($startup['legal_name'] ?? $startup['name']) ?></span>
+                        <span><i class="fas fa-globe"></i> <?= htmlspecialchars($startup['country'] ?? 'N/A') ?></span>
+                        <span><i class="fas fa-industry"></i> <?= htmlspecialchars($startup['industry'] ?? 'General') ?> (<?= htmlspecialchars($startup['sub_industry'] ?? 'N/A') ?>)</span>
+                        <span class="badge" style="background: var(--accent-blue); color: #000; padding: 4px 10px; border-radius: 50px; font-size: 11px; font-weight: 700; text-transform: uppercase;"><?= htmlspecialchars($startup['operational_stage'] ?? 'Seed') ?></span>
                     </div>
                 </div>
                 <?php if ($startup['founder_id'] != $user_id): ?>
@@ -235,16 +245,77 @@ if ($canSeeHistory) {
             </div>
 
             <section class="card" style="margin-bottom: 40px;">
-                <h2 style="margin-top: 0; margin-bottom: 20px;">About the Venture</h2>
-                <p style="font-size: 18px; line-height: 1.6; color: var(--text-secondary); white-space: pre-wrap;"><?= htmlspecialchars($startup['description']) ?></p>
+                <h2 class="section-title"><i class="fas fa-info-circle" style="color: var(--accent-blue);"></i> About the Venture</h2>
+                <div style="margin-bottom: 25px;">
+                    <h4 style="margin-bottom: 10px; font-size: 14px; text-transform: uppercase; color: var(--text-secondary); opacity: 0.7;">Business Model</h4>
+                    <p style="font-size: 16px; line-height: 1.6; color: var(--text-secondary);"><?= htmlspecialchars($startup['business_model'] ?: $startup['description']) ?></p>
+                </div>
+                <div>
+                    <h4 style="margin-bottom: 10px; font-size: 14px; text-transform: uppercase; color: var(--text-secondary); opacity: 0.7;">Product/Service</h4>
+                    <p style="font-size: 16px; line-height: 1.6; color: var(--text-secondary);"><?= htmlspecialchars($startup['product_service'] ?: 'Details coming soon.') ?></p>
+                </div>
             </section>
 
-            <?php if ($startup['equity_structure']): ?>
-                <section class="card" style="margin-bottom: 40px;">
-                    <h2 style="margin-top: 0; margin-bottom: 20px;"><i class="fas fa-chart-pie" style="color: var(--accent-blue);"></i> Equity Structure</h2>
-                    <p style="font-size: 16px; line-height: 1.6; color: var(--text-secondary); white-space: pre-wrap;"><?= htmlspecialchars($startup['equity_structure']) ?></p>
-                </section>
-            <?php endif; ?>
+            <section class="card" style="margin-bottom: 40px;">
+                <h2 class="section-title"><i class="fas fa-chart-pie" style="color: var(--accent-blue);"></i> Equity Structure</h2>
+                <div class="data-grid">
+                    <div class="data-item">
+                        <div class="data-label">Total Shares</div>
+                        <div class="data-value"><?= number_format($startup['total_shares'] ?? 0) ?></div>
+                    </div>
+                    <div class="data-item">
+                        <div class="data-label">ESOP Pool</div>
+                        <div class="data-value"><?= number_format($startup['esop_percentage'] ?? 0, 1) ?>%</div>
+                    </div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px;">
+                    <div class="data-item">
+                        <div class="data-label">Founder Ownership</div>
+                        <div style="font-size: 14px; color: var(--text-secondary);"><?= nl2br(htmlspecialchars($startup['founder_ownership'] ?: 'N/A')) ?></div>
+                    </div>
+                    <div class="data-item">
+                        <div class="data-label">Investor Ownership</div>
+                        <div style="font-size: 14px; color: var(--text-secondary);"><?= nl2br(htmlspecialchars($startup['investor_ownership'] ?: 'N/A')) ?></div>
+                    </div>
+                </div>
+                <div class="data-item" style="width: 100%;">
+                    <div class="data-label">Convertible Instruments</div>
+                    <div style="font-size: 14px; color: var(--text-secondary);"><?= nl2br(htmlspecialchars($startup['convertible_instruments'] ?: 'None reported.')) ?></div>
+                </div>
+            </section>
+
+            <section class="card" style="margin-bottom: 40px;">
+                <h2 class="section-title"><i class="fas fa-file-invoice-dollar" style="color: var(--accent-blue);"></i> Financial Position & Docs</h2>
+                <div class="data-grid" style="grid-template-columns: 1fr 1fr;">
+                    <div class="data-item">
+                        <div class="data-label">Current Cash Balance</div>
+                        <div class="data-value">£<?= number_format($startup['current_cash_balance'] ?? 0, 2) ?></div>
+                    </div>
+                    <div class="data-item">
+                        <div class="data-label">Monthly Burn Rate</div>
+                        <div class="data-value">£<?= number_format($startup['burn_rate'] ?? 0, 2) ?></div>
+                    </div>
+                </div>
+                
+                <h4 style="margin-bottom: 15px; font-size: 14px; text-transform: uppercase; color: var(--text-secondary); opacity: 0.7;">Historical Documentation</h4>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <?php 
+                    $docs = [
+                        'Income Statements' => $startup['doc_income_statements'],
+                        'Balance Sheets' => $startup['doc_balance_sheets'],
+                        'Cash Flow' => $startup['doc_cash_flow_statements'],
+                        'Revenue Breakdown' => $startup['doc_revenue_breakdown'],
+                        'Gross Margin' => $startup['doc_gross_margin'],
+                        'OpEx Breakdown' => $startup['doc_opex_breakdown']
+                    ];
+                    foreach ($docs as $label => $path): if ($path):
+                    ?>
+                        <a href="<?= htmlspecialchars($path) ?>" target="_blank" class="doc-link">
+                            <i class="fas fa-file-pdf"></i> <?= $label ?>
+                        </a>
+                    <?php endif; endforeach; ?>
+                </div>
+            </section>
 
             <!-- Return Rates Comparison -->
             <section class="card" style="margin-bottom: 40px; background: rgba(0, 242, 255, 0.03); border: 1px solid var(--accent-blue);">
@@ -255,7 +326,7 @@ if ($canSeeHistory) {
                     <div style="padding: 20px; background: rgba(0,0,0,0.2); border-radius: 16px; border: 1px solid var(--border-color); text-align: center;">
                         <div style="font-size: 12px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px;">Platform Recommendation</div>
                         <div style="font-size: 32px; font-weight: 900; color: var(--accent-blue);"><?= number_format($startup['recommended_return_rate'] ?? 5.0, 1) ?>%</div>
-                        <div style="font-size: 11px; color: var(--text-secondary); margin-top: 5px;">Based on financial analysis & industry benchmarks</div>
+                        <div style="font-size: 11px; color: var(--text-secondary); margin-top: 5px;">AI analysis based on uploaded financials</div>
                     </div>
                     <div style="padding: 20px; background: rgba(0,0,0,0.2); border-radius: 16px; border: 1px solid var(--border-color); text-align: center;">
                         <div style="font-size: 12px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px;">Founder's Proposal</div>
@@ -270,25 +341,18 @@ if ($canSeeHistory) {
             <!-- Funding History Section -->
             <?php if ($canSeeHistory): ?>
                 <section class="card" style="margin-bottom: 40px;">
-                    <h2 style="margin-top: 0; margin-bottom: 25px; display: flex; align-items: center; gap: 12px;">
-                        <i class="fas fa-history" style="color: var(--accent-blue);"></i> Funding History
-                    </h2>
+                    <h2 class="section-title"><i class="fas fa-history" style="color: var(--accent-blue);"></i> Funding History</h2>
                     <?php if (empty($fundingHistory)): ?>
                         <div style="padding: 40px; text-align: center; background: rgba(255,255,255,0.02); border-radius: 20px; border: 1px dashed var(--border-color);">
-                            <i class="fas fa-coins" style="font-size: 32px; color: var(--text-secondary); opacity: 0.3; margin-bottom: 15px;"></i>
-                            <p style="color: var(--text-secondary); margin: 0; font-style: italic;">No investment history available yet.</p>
+                            <p style="color: var(--text-secondary); margin: 0;">No investment history available yet.</p>
                         </div>
                     <?php else: ?>
                         <div style="display: flex; flex-direction: column; gap: 15px;">
                             <?php foreach ($fundingHistory as $inv): ?>
                                 <div style="display: flex; align-items: center; justify-content: space-between; padding: 20px; background: rgba(255,255,255,0.03); border-radius: 18px; border: 1px solid var(--border-color);">
                                     <div style="display: flex; align-items: center; gap: 15px;">
-                                        <div style="width: 45px; height: 45px; border-radius: 12px; background: var(--surface-color); border: 1px solid var(--border-color); display: flex; align-items: center; justify-content: center; overflow: hidden;">
-                                            <?php if ($inv['investor_photo']): ?>
-                                                <img src="<?= htmlspecialchars($inv['investor_photo']) ?>" style="width: 100%; height: 100%; object-fit: cover;">
-                                            <?php else: ?>
-                                                <span style="font-weight: 800; color: var(--accent-blue);"><?= substr($inv['investor_name'], 0, 1) ?></span>
-                                            <?php endif; ?>
+                                        <div style="width: 45px; height: 45px; border-radius: 12px; background: var(--surface-color); display: flex; align-items: center; justify-content: center;">
+                                            <span style="font-weight: 800; color: var(--accent-blue);"><?= substr($inv['investor_name'], 0, 1) ?></span>
                                         </div>
                                         <div>
                                             <div style="font-weight: 700; font-size: 16px;"><?= htmlspecialchars($inv['investor_name']) ?></div>
@@ -296,12 +360,7 @@ if ($canSeeHistory) {
                                         </div>
                                     </div>
                                     <div style="text-align: right;">
-                                        <div style="font-weight: 800; font-size: 18px; color: <?= $inv['status'] === 'Refunded' ? '#ff5555' : 'var(--accent-blue)' ?>;">
-                                            <?= $inv['status'] === 'Refunded' ? '-' : '' ?>£<?= number_format($inv['amount']) ?>
-                                        </div>
-                                        <div style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px;">
-                                            <?= $inv['status'] === 'Refunded' ? 'Refunded' : 'Investment' ?>
-                                        </div>
+                                        <div style="font-weight: 800; font-size: 18px; color: var(--accent-blue);">£<?= number_format($inv['amount']) ?></div>
                                     </div>
                                 </div>
                             <?php endforeach; ?>
@@ -309,66 +368,6 @@ if ($canSeeHistory) {
                     <?php endif; ?>
                 </section>
             <?php endif; ?>
-
-            <section class="card" style="margin-bottom: 40px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px;">
-                    <h2 style="margin: 0; font-size: 28px; font-weight: 800;">Public Updates</h2>
-                    <?php if ($user['role'] === 'founder' && $startup['founder_id'] == $user_id): ?>
-                        <button class="btn btn-primary" onclick="document.getElementById('postUpdateForm').style.display='block'" style="padding: 10px 20px; font-size: 14px;">
-                            <i class="fas fa-plus"></i> New Update
-                        </button>
-                    <?php endif; ?>
-                </div>
-
-                <?php if ($user['role'] === 'founder' && $startup['founder_id'] == $user_id): ?>
-                    <div id="postUpdateForm" style="display: none; background: rgba(255,255,255,0.03); padding: 35px; border-radius: 24px; margin-bottom: 40px; border: 1px solid var(--glass-border); backdrop-filter: blur(10px);">
-                        <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 25px;">
-                            <div style="width: 40px; height: 40px; background: var(--gradient-primary); border-radius: 12px; display: flex; align-items: center; justify-content: center;">
-                                <i class="fas fa-bullhorn" style="color: #fff;"></i>
-                            </div>
-                            <h3 style="margin: 0; font-size: 22px;">Share Progress</h3>
-                        </div>
-                        <form method="POST">
-                            <input type="hidden" name="action" value="post_update">
-                            <div style="margin-bottom: 20px;">
-                                <label style="display: block; font-size: 13px; font-weight: 700; color: var(--text-secondary); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px;">Update Title</label>
-                                <input type="text" name="update_title" required placeholder="e.g., Major Milestone: Beta Launch" 
-                                    style="width: 100%; padding: 16px; background: rgba(0,0,0,0.2); border: 1px solid var(--border-color); border-radius: 14px; color: #fff; font-family: inherit; font-size: 16px; outline: none; transition: border-color 0.3s;"
-                                    onfocus="this.style.borderColor='var(--accent-blue)'" onblur="this.style.borderColor='var(--border-color)'">
-                            </div>
-                            <div style="margin-bottom: 25px;">
-                                <label style="display: block; font-size: 13px; font-weight: 700; color: var(--text-secondary); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px;">Content</label>
-                                <textarea name="update_content" rows="6" required placeholder="Tell your investors and followers what's new..." 
-                                    style="width: 100%; padding: 16px; background: rgba(0,0,0,0.2); border: 1px solid var(--border-color); border-radius: 14px; color: #fff; font-family: inherit; font-size: 16px; line-height: 1.6; outline: none; transition: border-color 0.3s; resize: vertical;"
-                                    onfocus="this.style.borderColor='var(--accent-blue)'" onblur="this.style.borderColor='var(--border-color)'"></textarea>
-                            </div>
-                            <div style="display: flex; gap: 15px;">
-                                <button type="submit" class="btn btn-primary" style="flex: 2; padding: 16px; font-weight: 700;">Post & Notify Everyone</button>
-                                <button type="button" class="btn btn-secondary" onclick="document.getElementById('postUpdateForm').style.display='none'" style="flex: 1; padding: 16px;">Cancel</button>
-                            </div>
-                        </form>
-                    </div>
-                <?php endif; ?>
-
-                <?php
-                $stmt = db()->prepare("SELECT * FROM startup_updates WHERE startup_id = ? ORDER BY created_at DESC");
-                $stmt->execute([$startup_id]);
-                $updates = $stmt->fetchAll();
-                ?>
-                <?php if (empty($updates)): ?>
-                    <p style="color: var(--text-secondary); font-style: italic;">No updates have been posted yet.</p>
-                <?php else: ?>
-                    <?php foreach ($updates as $upd): ?>
-                        <div style="border-bottom: 1px solid var(--border-color); padding-bottom: 25px; margin-bottom: 25px;">
-                            <h4 style="margin: 0 0 10px 0; font-size: 20px;"><?= htmlspecialchars($upd['title']) ?></h4>
-                            <div style="font-size: 13px; color: var(--text-secondary); margin-bottom: 15px;">
-                                <i class="fas fa-clock"></i> Posted on <?= date('M d, Y', strtotime($upd['created_at'])) ?>
-                            </div>
-                            <p style="color: var(--text-secondary); line-height: 1.6; white-space: pre-wrap; font-size: 16px;"><?= htmlspecialchars($upd['content']) ?></p>
-                        </div>
-                    <?php endforeach; ?>
-                <?php endif; ?>
-            </section>
         </div>
 
         <div>
@@ -390,16 +389,10 @@ if ($canSeeHistory) {
                         <div style="font-size: 11px; color: var(--text-secondary);">Followers</div>
                     </div>
                     <div>
-                        <div style="font-weight: 700;">Seed</div>
+                        <div style="font-weight: 700;"><?= htmlspecialchars($startup['operational_stage'] ?: 'Seed') ?></div>
                         <div style="font-size: 11px; color: var(--text-secondary);">Stage</div>
                     </div>
                 </div>
-
-                <?php if ($startup['financial_doc_path']): ?>
-                    <a href="<?= htmlspecialchars($startup['financial_doc_path']) ?>" target="_blank" class="btn btn-secondary" style="width: 100%; padding: 12px; font-size: 14px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 10px;">
-                        <i class="fas fa-file-invoice-dollar"></i> View Financial Docs
-                    </a>
-                <?php endif; ?>
             </section>
 
             <?php if ($activeRound): ?>
@@ -426,17 +419,14 @@ if ($canSeeHistory) {
                             <button type="submit" class="btn btn-primary" style="width: 100%; padding: 15px; font-weight: 700; font-size: 16px;">Back this Venture</button>
                         </form>
                     <?php elseif ($user['role'] === 'founder' && $startup['founder_id'] == $user_id): ?>
-                        <div style="background: rgba(0,0,0,0.2); padding: 15px; border-radius: 12px; font-size: 13px; color: var(--text-secondary); line-height: 1.5; margin-bottom: 20px;">
-                            <i class="fas fa-info-circle"></i> This is your active funding round. Share the link with potential investors to reach your goal.
-                        </div>
                         <div style="display: flex; flex-direction: column; gap: 10px;">
-                            <form method="POST" onsubmit="return confirm('Are you sure you want to finish this round early? Future investments will be disabled until you start a new round.')">
+                            <form method="POST" onsubmit="return confirm('Finish this round?')">
                                 <input type="hidden" name="action" value="finish_round">
-                                <button type="submit" class="btn btn-secondary" style="width: 100%; border-color: var(--accent-blue); color: var(--accent-blue);"><i class="fas fa-check-circle"></i> Finish Round Early</button>
+                                <button type="submit" class="btn btn-secondary" style="width: 100%;"><i class="fas fa-check-circle"></i> Finish Round Early</button>
                             </form>
-                            <form method="POST" onsubmit="return confirm('DANGER: This will cancel the current round and mark all investments as REFUNDED. This cannot be undone. Proceed?')">
+                            <form method="POST" onsubmit="return confirm('Cancel round and refund all?')">
                                 <input type="hidden" name="action" value="cancel_round">
-                                <button type="submit" class="btn btn-secondary" style="width: 100%; border-color: #ff5555; color: #ff5555;"><i class="fas fa-times-circle"></i> Cancel & Refund All</button>
+                                <button type="submit" class="btn btn-secondary" style="width: 100%; color: #ff5555;"><i class="fas fa-times-circle"></i> Cancel Round</button>
                             </form>
                         </div>
                     <?php endif; ?>
@@ -446,8 +436,8 @@ if ($canSeeHistory) {
                     <section class="card" style="margin-bottom: 30px; text-align: center; border: 2px dashed var(--border-color);">
                         <i class="fas fa-plus-circle" style="font-size: 32px; color: var(--accent-blue); margin-bottom: 15px; opacity: 0.5;"></i>
                         <h4 style="margin: 0 0 10px 0;">No Active Round</h4>
-                        <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 20px;">Ready to raise more capital?</p>
-                        <a href="start_funding.php?id=<?= $startup_id ?>" class="btn btn-primary" style="width: 100%;">Start New Round</a>
+                        <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 20px;">Ready to raise capital?</p>
+                        <a href="start_funding_round.php?id=<?= $startup_id ?>" class="btn btn-primary" style="width: 100%;">Start New Round</a>
                     </section>
                 <?php endif; ?>
             <?php endif; ?>
@@ -476,10 +466,6 @@ if ($canSeeHistory) {
 
 <footer style="margin-top: 80px; padding: 60px 0; border-top: 1px solid var(--border-color); background: rgba(0,0,0,0.2);">
     <div class="container" style="text-align: center;">
-        <div class="logo-container" style="justify-content: center; margin-bottom: 25px;">
-            <img src="assets/images/logo.svg" alt="<?= htmlspecialchars($platformName) ?> Logo" class="logo-img" style="width: 30px; height: 30px;">
-            <span class="logo-text" style="font-size: 20px;"><?= htmlspecialchars($platformName) ?></span>
-        </div>
         <p style="color: var(--text-secondary); font-size: 14px;">&copy; <?= date('Y') ?> <?= htmlspecialchars($platformName) ?>. All rights reserved.</p>
     </div>
 </footer>

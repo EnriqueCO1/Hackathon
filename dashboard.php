@@ -163,14 +163,14 @@ function number_get_formatted($num) {
                 <div class="card" style="margin-bottom: 40px; padding: 35px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
                         <h3 style="margin: 0; font-size: 24px; font-weight: 800;">My Ventures</h3>
-                        <a href="start_funding.php" class="btn btn-primary" style="padding: 12px 24px; font-size: 14px;">+ Launch Startup</a>
+                        <a href="create_startup.php" class="btn btn-primary" style="padding: 12px 24px; font-size: 14px;">+ Launch Startup</a>
                     </div>
                     
                     <?php if (empty($myStartups)): ?>
                         <div style="text-align: center; padding: 60px 0; background: rgba(255,255,255,0.02); border-radius: 32px; border: 1px dashed var(--border-color);">
                             <div class="card-icon" style="margin: 0 auto 20px; background: rgba(0, 242, 255, 0.1);"><i class="fas fa-rocket"></i></div>
                             <p style="color: var(--text-secondary); margin-bottom: 25px; font-size: 18px;">Ready to share your vision with the world?</p>
-                            <a href="start_funding.php" class="btn btn-primary">Start Your First Round</a>
+                            <a href="create_startup.php" class="btn btn-primary">Start Your First Round</a>
                         </div>
                     <?php else: ?>
                         <div style="display: grid; grid-template-columns: 1fr; gap: 20px;">

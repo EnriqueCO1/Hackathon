@@ -178,7 +178,7 @@ if ($user['role'] === 'founder') {
                     <div style="display: flex; gap: 10px;">
                         <a href="startup_details.php?id=<?= $startup['id'] ?>" class="btn btn-outline" style="flex: 1; padding: 10px; font-size: 13px;">View Details</a>
                         <?php if ($user['role'] === 'founder'): ?>
-                            <a href="start_funding.php?id=<?= $startup['id'] ?>" class="btn btn-secondary" style="padding: 10px; font-size: 13px;"><i class="fas fa-edit"></i></a>
+                            <a href="create_startup.php?id=<?= $startup['id'] ?>" class="btn btn-secondary" style="padding: 10px; font-size: 13px;"><i class="fas fa-edit"></i></a>
                         <?php endif; ?>
                     </div>
                 </div>
