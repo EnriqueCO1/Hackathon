@@ -58,6 +58,7 @@ if ($user['role'] === 'founder') {
                 <a href="startups.php" class="active">My Startups</a>
                 <a href="discover.php">Find Partners</a>
             <?php else: ?>
+                <a href="discover.php">Discovery</a>
                 <a href="startups.php" class="active">Browse Startups</a>
                 <a href="portfolio.php">Portfolio</a>
             <?php endif; ?>

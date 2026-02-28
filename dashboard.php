@@ -77,6 +77,7 @@ function number_get_formatted($num) {
                 <a href="startups.php">My Startups</a>
                 <a href="discover.php">Find Partners</a>
             <?php else: ?>
+                <a href="discover.php">Discovery</a>
                 <a href="startups.php">Browse Startups</a>
                 <a href="portfolio.php">Portfolio</a>
             <?php endif; ?>
@@ -206,13 +207,13 @@ function number_get_formatted($num) {
                 <?php endif; ?>
             </div>
 
-            <?php if ($user['role'] === 'founder'): ?>
             <div class="card" style="background: var(--gradient-primary); color: #fff; border: none; margin-bottom: 30px;">
-                <h3 style="color: #fff; margin-bottom: 10px;">Find Partners</h3>
-                <p style="font-size: 14px; opacity: 0.9; margin-bottom: 20px;">Ready to find your perfect co-founder? Start swiping through profiles.</p>
-                <a href="discover.php" class="btn" style="width: 100%; background: #fff; color: var(--accent-blue); font-weight: 700; text-align: center; display: block; text-decoration: none;">Start Matching</a>
+                <h3 style="color: #fff; margin-bottom: 10px;"><?= $user['role'] === 'founder' ? 'Find Partners' : 'Trending Startups' ?></h3>
+                <p style="font-size: 14px; opacity: 0.9; margin-bottom: 20px;">
+                    <?= $user['role'] === 'founder' ? 'Ready to find your perfect co-founder? Start swiping through profiles.' : 'Check out the most followed and funded startups this week!' ?>
+                </p>
+                <a href="discover.php" class="btn" style="width: 100%; background: #fff; color: var(--accent-blue); font-weight: 700; text-align: center; display: block; text-decoration: none;">Explore Discovery Hub</a>
             </div>
-            <?php endif; ?>
 
             <div class="card" style="background: rgba(255,255,255,0.05); color: #fff; border: 1px solid var(--border-color);">
                 <h3 style="color: #fff; margin-bottom: 10px;">Gatsby Pro</h3>
