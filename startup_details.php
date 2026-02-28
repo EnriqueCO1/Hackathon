@@ -254,14 +254,19 @@ function getNextDividendInfo($createdAt) {
             display: inline-flex;
             align-items: center;
             gap: 10px;
-            border: 1px solid var(--accent-primary);
+            border: 1px solid var(--border-color);
         }
         .follow-btn.following {
             background: var(--accent-primary);
             color: #000;
+            border-color: var(--accent-primary);
         }
         .follow-btn.not-following {
             background: transparent;
+            color: var(--text-primary);
+        }
+        .follow-btn.not-following:hover {
+            border-color: var(--accent-primary);
             color: var(--accent-primary);
         }
         .follow-btn:hover {
@@ -688,12 +693,12 @@ function toggleFollow(startupId) {
     const span = btn.querySelector('span');
     const countSpan = document.getElementById('follower-count');
     
+    const formData = new FormData();
+    formData.append('startup_id', startupId);
+
     fetch('api/follow_startup.php', {
         method: 'POST',
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-        },
-        body: 'startup_id=' + startupId
+        body: formData
     })
     .then(response => response.json())
     .then(data => {
@@ -711,8 +716,8 @@ function toggleFollow(startupId) {
                 icon.classList.add('fa-plus');
                 span.innerText = 'Follow';
             }
-            if (countSpan) {
-                countSpan.innerText = data.followers_count.toLocaleString();
+            if (countSpan && (data.new_count !== undefined)) {
+                countSpan.innerText = data.new_count.toLocaleString();
             }
         } else {
             alert('Error: ' + data.error);
