@@ -9,11 +9,24 @@ function hash_pass($p) {
 
 // Clear existing data to avoid conflicts during re-seed
 $db->exec("SET FOREIGN_KEY_CHECKS = 0");
-$db->exec("TRUNCATE TABLE messages");
-$db->exec("TRUNCATE TABLE startup_followers");
-$db->exec("TRUNCATE TABLE funding_rounds");
-$db->exec("TRUNCATE TABLE startups");
-$db->exec("TRUNCATE TABLE users");
+$tables = [
+    'ai_chats',
+    'blocked_users',
+    'faqs',
+    'funding_rounds',
+    'investments',
+    'matches',
+    'messages',
+    'notifications',
+    'startup_followers',
+    'startup_updates',
+    'startups',
+    'swipes',
+    'users'
+];
+foreach ($tables as $table) {
+    $db->exec("TRUNCATE TABLE $table");
+}
 $db->exec("SET FOREIGN_KEY_CHECKS = 1");
 
 $founders = [
@@ -158,8 +171,7 @@ $stmt_startup = $db->prepare("INSERT INTO startups (
     :cofounder_equity_pct, :cofounder_equity_type, :cofounder_responsibilities, :desired_cofounder_experience, :cofounder_commitment, :other_partnership_details,
     :current_cash_balance, :burn_rate, :outstanding_debt, :accounts_receivable_payable,
     'assets/docs/financials/placeholder.pdf', 'assets/docs/financials/placeholder.pdf', 'assets/docs/financials/placeholder.pdf', 'assets/docs/financials/placeholder.pdf', 'assets/docs/financials/placeholder.pdf', 'assets/docs/financials/placeholder.pdf',
-    :recommended_return_rate, :founder_return_rate
-)");
+    :recommended_return_rate, :founder_return_rate");
 
 $stmt_round = $db->prepare("INSERT INTO funding_rounds (startup_id, funding_goal, status) VALUES (:startup_id, :funding_goal, 'Active')");
 
