@@ -47,8 +47,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             // Update startup with round-specific settings
             // We also update funding_target so that general views show the current target
-            $stmt = db()->prepare("UPDATE startups SET status = ?, founder_return_rate = ?, funding_target = ? WHERE id = ?");
-            $stmt->execute([$status, $founder_rate, $goal, $startup_id]);
+            $stmt = db()->prepare("UPDATE startups SET status = ?, founder_return_rate = ?, funding_target = ?, repayment_term = ? WHERE id = ?");
+            $stmt->execute([$status, $founder_rate, $goal, $repayment_term, $startup_id]);
 
             // Create the round
             $stmt = db()->prepare("INSERT INTO funding_rounds (startup_id, funding_goal, status) VALUES (?, ?, 'Active')");
@@ -110,6 +110,15 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
                         style="width: 100%; padding: 14px; background: var(--surface-color); border: 1px solid var(--border-color); border-radius: 12px; color: #fff; font-size: 18px; font-weight: 700;">
                 </div>
 
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; margin-bottom: 8px; font-weight: 600; font-size: 14px;">Repayment Term (Months) *</label>
+                    <input type="number" name="repayment_term" min="1" max="60" required placeholder="e.g. 12" 
+                        value="<?= htmlspecialchars($startup["repayment_term"] ?: "12") ?>"
+                        style="width: 100%; padding: 14px; background: var(--surface-color); border: 1px solid var(--border-color); border-radius: 12px; color: #fff; font-size: 16px; font-weight: 700;">
+                    <small style="color: var(--text-secondary); display: block; margin-top: 8px; line-height: 1.4;">
+                        The duration over which you will repay the investment plus interest.
+                    </small>
+                </div>
                 <div style="margin-bottom: 25px;">
                     <label style="display: block; margin-bottom: 8px; font-weight: 600; font-size: 14px;">Your Proposed Dividend (%) <span style="font-weight: 400; opacity: 0.6;">(Optional)</span></label>
                     <input type="number" name="founder_return_rate" step="0.1" min="0" max="100" placeholder="e.g. 8.5" 

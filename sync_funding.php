@@ -1,32 +1,62 @@
 <?php
-require_once 'db/config.php';
+require_once __DIR__ . '/db/config.php';
 
-echo "Recalculating funding totals...\n";
-
-// 1. Reset all funding_raised to 0
-db()->exec("UPDATE startups SET funding_raised = 0");
-db()->exec("UPDATE funding_rounds SET funding_raised = 0");
-
-// 2. Update funding_rounds totals
-$stmt = db()->query("SELECT funding_round_id, SUM(amount) as total FROM investments WHERE status != 'rejected' GROUP BY funding_round_id");
-$roundTotals = $stmt->fetchAll();
-
-foreach ($roundTotals as $t) {
-    if (!$t['funding_round_id']) continue;
-    echo "Updating Round ID: {$t['funding_round_id']} with £{$t['total']}\n";
-    $stmt2 = db()->prepare("UPDATE funding_rounds SET funding_raised = ? WHERE id = ?");
-    $stmt2->execute([$t['total'], $t['funding_round_id']]);
+function syncRepayments() {
+    $db = db();
+    $now = date('Y-m-d');
+    
+    // Find all active investments where a payment is due
+    $stmt = $db->prepare("
+        SELECT i.*, s.founder_id 
+        FROM investments i
+        JOIN startups s ON i.startup_id = s.id
+        WHERE i.status = 'approved' AND i.next_payment_date <= ? AND i.next_payment_date IS NOT NULL
+    ");
+    $stmt->execute([$now]);
+    $dueInvestments = $stmt->fetchAll();
+    
+    foreach ($dueInvestments as $inv) {
+        $db->beginTransaction();
+        try {
+            $amountToPay = $inv['monthly_dividend'];
+            
+            // Ensure we don't overpay
+            if ($inv['paid_amount'] + $amountToPay > $inv['total_return']) {
+                $amountToPay = $inv['total_return'] - $inv['paid_amount'];
+            }
+            
+            if ($amountToPay > 0) {
+                // 1. Deduct from founder
+                $stmt = $db->prepare("UPDATE users SET balance = balance - ? WHERE id = ?");
+                $stmt->execute([$amountToPay, $inv['founder_id']]);
+                
+                // 2. Add to investor
+                $stmt = $db->prepare("UPDATE users SET balance = balance + ? WHERE id = ?");
+                $stmt->execute([$amountToPay, $inv['investor_id']]);
+                
+                // 3. Update investment record
+                $newPaidAmount = $inv['paid_amount'] + $amountToPay;
+                $newStatus = ($newPaidAmount >= $inv['total_return']) ? 'completed' : 'approved';
+                $nextPayment = date('Y-m-d', strtotime($inv['next_payment_date'] . ' +1 month'));
+                
+                // If completed, clear next payment date
+                if ($newStatus === 'completed') {
+                    $nextPayment = null;
+                }
+                
+                $stmt = $db->prepare("UPDATE investments SET paid_amount = ?, status = ?, next_payment_date = ? WHERE id = ?");
+                $stmt->execute([$newPaidAmount, $newStatus, $nextPayment, $inv['id']]);
+                
+                // 4. Create a notification for both parties (Optional but good)
+                $stmt = $db->prepare("INSERT INTO notifications (user_id, content) VALUES (?, ?)");
+                $stmt->execute([$inv['investor_id'], "You received a dividend payment of £" . number_format($amountToPay, 2) . " from " . $inv['id']]);
+                $stmt->execute([$inv['founder_id'], "A dividend payment of £" . number_format($amountToPay, 2) . " was paid to an investor."]);
+            }
+            
+            $db->commit();
+        } catch (Exception $e) {
+            $db->rollBack();
+            // Log error or ignore for now
+        }
+    }
 }
-
-// 3. Update startups totals (sum of all their rounds)
-$stmt = db()->query("SELECT startup_id, SUM(amount) as total FROM investments WHERE status != 'rejected' GROUP BY startup_id");
-$startupTotals = $stmt->fetchAll();
-
-foreach ($startupTotals as $t) {
-    if (!$t['startup_id']) continue;
-    echo "Updating Startup ID: {$t['startup_id']} with £{$t['total']}\n";
-    $stmt3 = db()->prepare("UPDATE startups SET funding_raised = ? WHERE id = ?");
-    $stmt3->execute([$t['total'], $t['startup_id']]);
-}
-
-echo "Done!\n";

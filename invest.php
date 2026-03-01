@@ -43,8 +43,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $investor_id = $_SESSION['user_id'];
     $remaining = $startup['funding_goal'] - $startup['funding_raised'];
 
-    if ($amount <= 0) {
-        $error = "Please enter a valid investment amount.";
+    if ($amount < 50) {
+        $error = "Minimum investment is £50.";
     } elseif ($amount > $investor_balance) {
         $error = "Insufficient funds in your money pot. Please add funds first.";
     } elseif ($amount > $remaining) {
@@ -52,11 +52,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         db()->beginTransaction();
         try {
+            // Repayment & Dividend Logic
+            $interest_rate = (float)($startup['founder_return_rate'] ?? 0);
+            $repayment_term = (int)($startup['repayment_term'] ?? 12);
+            if ($repayment_term <= 0) $repayment_term = 12;
+
+            $total_return = $amount + ($amount * ($interest_rate / 100));
+            $monthly_dividend = $total_return / $repayment_term;
+            
+            // First payment is one month after investment date
+            $next_payment_date = date('Y-m-d', strtotime('+1 month'));
+
             // 1. Create investment record
             $equity_pct = 0.00; // Mock logic for equity
 
-            $stmt = db()->prepare("INSERT INTO investments (startup_id, investor_id, funding_round_id, amount, equity_pct, status) VALUES (?, ?, ?, ?, ?, 'approved')");
-            $stmt->execute([$startupId, $investor_id, $startup['round_id'], $amount, $equity_pct]);
+            $stmt = db()->prepare("INSERT INTO investments (
+                startup_id, investor_id, funding_round_id, amount, interest_rate, repayment_term, total_return, monthly_dividend, next_payment_date, equity_pct, status
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'approved')");
+            $stmt->execute([
+                $startupId, $investor_id, $startup['round_id'], $amount, 
+                $interest_rate, $repayment_term, $total_return, $monthly_dividend, $next_payment_date,
+                $equity_pct
+            ]);
 
             // 2. Update funding_rounds raised amount
             $stmt = db()->prepare("UPDATE funding_rounds SET funding_raised = funding_raised + ? WHERE id = ?");
@@ -76,7 +93,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->execute([$amount, $startup['founder_id']]);
 
             db()->commit();
-            $success = "Investment of £" . number_format($amount, 2) . " confirmed successfully! Funds moved to the founder's pot.";
+            $success = "Investment of £" . number_format($amount, 2) . " confirmed successfully! Repayment schedule: £" . number_format($monthly_dividend, 2) . "/month for $repayment_term months.";
             header("refresh:3;url=portfolio.php");
         } catch (Exception $e) {
             db()->rollBack();
@@ -129,18 +146,16 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
         <?php else: ?>
             <div style="background: rgba(255,255,255,0.03); padding: 25px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.05); margin-bottom: 30px;">
                 <div style="display: flex; justify-content: space-between; margin-bottom: 15px;">
-                    <span style="color: #999;">Funding Goal</span>
-                    <span style="font-weight: 700;">£<?= number_format($startup['funding_goal'], 2) ?></span>
+                    <span style="color: #999;">Interest Rate</span>
+                    <span style="font-weight: 700; color: #fff;"><?= number_format($startup['founder_return_rate'] ?? 0, 1) ?>%</span>
                 </div>
                 <div style="display: flex; justify-content: space-between; margin-bottom: 15px;">
-                    <span style="color: #999;">Already Raised</span>
-                    <span style="font-weight: 700;">£<?= number_format($startup['funding_raised'], 2) ?></span>
+                    <span style="color: #999;">Repayment Term</span>
+                    <span style="font-weight: 700; color: #fff;"><?= htmlspecialchars($startup['repayment_term'] ?? 12) ?> Months</span>
                 </div>
-                <?php 
-                    $remaining = $startup['funding_goal'] - $startup['funding_raised'];
-                ?>
                 <div style="display: flex; justify-content: space-between; padding-top: 15px; border-top: 1px solid rgba(255,255,255,0.05);">
-                    <span style="color: #999;">Remaining</span>
+                    <span style="color: #999;">Remaining Allocation</span>
+                    <?php $remaining = $startup['funding_goal'] - $startup['funding_raised']; ?>
                     <span style="font-weight: 900; color: var(--accent-blue);">£<?= number_format(max(0, $remaining), 2) ?></span>
                 </div>
             </div>
@@ -148,8 +163,9 @@ $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
             <form method="POST">
                 <div style="margin-bottom: 30px;">
                     <label style="display: block; margin-bottom: 10px; font-weight: 600; color: #999; text-transform: uppercase; font-size: 12px; letter-spacing: 1px;">Investment Amount (£)</label>
-                    <input type="number" name="amount" min="1" step="0.01" required placeholder="Enter amount..." 
+                    <input type="number" name="amount" min="50" step="0.01" required placeholder="Min £50..." 
                         style="width: 100%; padding: 20px; background: #000; border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; color: #fff; font-size: 24px; font-weight: 900;">
+                    <p style="margin-top: 10px; font-size: 13px; color: #777;">The minimum investment is £50. Terms are locked upon confirmation.</p>
                 </div>
 
                 <button type="submit" class="btn btn-primary" style="width: 100%; padding: 20px; font-size: 18px; font-weight: 800; border-radius: 16px; background: var(--accent-blue); color: #000; border: none; cursor: pointer;">

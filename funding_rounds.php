@@ -104,18 +104,18 @@ $activeRounds = $stmt->fetchAll();
                         <span style="color: var(--accent-primary);">£<?= number_format($raised) ?> Secured</span>
                         <span style="color: var(--text-secondary);"><?= $progress ?>%</span>
                     </div>
-                    <div style="width: 100%; height: 8px; background: var(--bg-color); border-radius: 100px; overflow: hidden; margin-bottom: 30px; border: 1px solid var(--border-color);">
+                    <div style="width: 100%; height: 8px; background: var(--bg-color); border-radius: 100px; overflow: hidden; margin-bottom: 25px; border: 1px solid var(--border-color);">
                         <div style="width: <?= min(100, $progress) ?>%; height: 100%; background: var(--accent-primary);"></div>
                     </div>
 
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 30px;">
                         <div style="background: var(--bg-color); padding: 12px; border-radius: 12px; border: 1px solid var(--border-color);">
-                            <div style="font-size: 10px; color: var(--text-secondary); text-transform: uppercase; margin-bottom: 4px;">Platform Yield</div>
-                            <div style="font-weight: 800; color: #fff;"><?= number_format($round['recommended_return_rate'] ?? 5.0, 1) ?>%</div>
+                            <div style="font-size: 10px; color: var(--text-secondary); text-transform: uppercase; margin-bottom: 4px;">Return Rate</div>
+                            <div style="font-weight: 800; color: var(--accent-primary);"><?= number_format($round['founder_return_rate'] ?? 0, 1) ?>%</div>
                         </div>
                         <div style="background: var(--bg-color); padding: 12px; border-radius: 12px; border: 1px solid var(--border-color);">
-                            <div style="font-size: 10px; color: var(--text-secondary); text-transform: uppercase; margin-bottom: 4px;">Founder Yield</div>
-                            <div style="font-weight: 800; color: #fff;"><?= $round['founder_return_rate'] ? number_format($round['founder_return_rate'], 1) . '%' : 'N/A' ?></div>
+                            <div style="font-size: 10px; color: var(--text-secondary); text-transform: uppercase; margin-bottom: 4px;">Term</div>
+                            <div style="font-weight: 800; color: #fff;"><?= $round['repayment_term'] ?? 12 ?> Months</div>
                         </div>
                     </div>
 

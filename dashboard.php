@@ -6,6 +6,8 @@ if (!isset($_SESSION['user_id'])) {
 }
 
 require_once __DIR__ . '/db/config.php';
+require_once __DIR__ . "/sync_funding.php";
+syncRepayments();
 
 $stmt = db()->prepare("SELECT * FROM users WHERE id = ?");
 $stmt->execute([$_SESSION['user_id']]);
@@ -17,14 +19,12 @@ if (!$user) {
     exit;
 }
 
-// Security: Check if verified
 if ($user['verified'] == 0) {
     session_destroy();
     header("Location: login.php?error=not_verified");
     exit;
 }
 
-// Check if onboarding is complete
 if ($user['role'] === 'founder' && $user['onboarding_completed'] == 0) {
     header("Location: founder_onboarding.php");
     exit;
@@ -32,10 +32,7 @@ if ($user['role'] === 'founder' && $user['onboarding_completed'] == 0) {
 
 $platformName = defined('PLATFORM_NAME') ? PLATFORM_NAME : 'Gatsby';
 
-// Identify Trending Startups (Top 3 in followers or funding)
 $trendingIds = [];
-
-// Top 3 Followed
 $stmt = db()->prepare("
     SELECT s.id
     FROM startups s
@@ -48,7 +45,6 @@ $stmt->execute();
 $topFollowed = $stmt->fetchAll(PDO::FETCH_COLUMN);
 $trendingIds = array_merge($trendingIds, $topFollowed);
 
-// Top 3 Funded (Total)
 $stmt = db()->prepare("
     SELECT id
     FROM startups
@@ -59,9 +55,15 @@ $stmt->execute();
 $topFunded = $stmt->fetchAll(PDO::FETCH_COLUMN);
 $trendingIds = array_unique(array_merge($trendingIds, $topFunded));
 
-// Fetch user's data based on role
 $myStartups = [];
 $myInvestments = [];
+$repaymentSummary = [
+    'total_raised' => 0,
+    'total_obligation' => 0,
+    'monthly_outgoing' => 0,
+    'active_investors' => 0,
+    'next_payment_date' => null
+];
 
 if ($user['role'] === 'founder') {
     $stmt = db()->prepare("
@@ -73,6 +75,21 @@ if ($user['role'] === 'founder') {
     ");
     $stmt->execute([$_SESSION['user_id']]);
     $myStartups = $stmt->fetchAll();
+
+    // Repayment Summary Calculation
+    $stmt = db()->prepare("
+        SELECT 
+            SUM(i.amount) as total_raised,
+            SUM(i.total_return) as total_obligation,
+            SUM(CASE WHEN i.status = 'approved' THEN i.monthly_dividend ELSE 0 END) as monthly_outgoing,
+            COUNT(DISTINCT CASE WHEN i.status = 'approved' THEN i.investor_id END) as active_investors,
+            MIN(CASE WHEN i.status = 'approved' THEN i.next_payment_date END) as next_payment_date
+        FROM investments i
+        JOIN startups s ON i.startup_id = s.id
+        WHERE s.founder_id = ?
+    ");
+    $stmt->execute([$_SESSION['user_id']]);
+    $repaymentSummary = $stmt->fetch();
 } else {
     $stmt = db()->prepare("SELECT i.*, s.name as startup_name FROM investments i JOIN startups s ON i.startup_id = s.id WHERE i.investor_id = ? ORDER BY i.created_at DESC");
     $stmt->execute([$_SESSION['user_id']]);
@@ -104,8 +121,6 @@ function number_get_formatted($num) {
         .profile-link-card:hover {
             transform: translateY(-2px);
         }
-        
-        /* Modal Styles */
         .modal {
             display: none;
             position: fixed;
@@ -116,6 +131,26 @@ function number_get_formatted($num) {
             height: 100%;
             background-color: rgba(0,0,0,0.9);
             backdrop-filter: blur(4px);
+        }
+        .repayment-stat-card {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 20px;
+            text-align: left;
+        }
+        .repayment-stat-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-secondary);
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+        .repayment-stat-value {
+            font-size: 20px;
+            font-weight: 900;
+            color: #fff;
         }
     </style>
 </head>
@@ -166,6 +201,35 @@ function number_get_formatted($num) {
         <h1 style="font-size: 56px; font-weight: 900; letter-spacing: -2px; line-height: 1.1;">Welcome back, <span style="color: var(--accent-primary);"><?= htmlspecialchars(explode(' ', $user['full_name'])[0]) ?>.</span></h1>
         <p style="color: var(--text-secondary); font-size: 20px; margin-top: 10px;">Your command center for the next big thing.</p>
     </div>
+
+    <?php if ($user['role'] === 'founder'): ?>
+    <!-- Founder Repayment Dashboard -->
+    <div class="card" style="margin-bottom: 40px; padding: 35px; border: 1px solid var(--accent-primary)33; background: linear-gradient(145deg, rgba(0, 242, 255, 0.05), transparent);">
+        <h3 style="margin-bottom: 25px; font-size: 22px; font-weight: 800;"><i class="fas fa-chart-pie" style="color: var(--accent-primary); margin-right: 10px;"></i> Funding & Repayment Overview</h3>
+        <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 15px;">
+            <div class="repayment-stat-card">
+                <div class="repayment-stat-label">Total Raised</div>
+                <div class="repayment-stat-value">£<?= number_format($repaymentSummary['total_raised'] ?? 0, 0) ?></div>
+            </div>
+            <div class="repayment-stat-card">
+                <div class="repayment-stat-label">Total Obligation</div>
+                <div class="repayment-stat-value" style="color: var(--error-color);">£<?= number_format($repaymentSummary['total_obligation'] ?? 0, 0) ?></div>
+            </div>
+            <div class="repayment-stat-card">
+                <div class="repayment-stat-label">Monthly Outgoing</div>
+                <div class="repayment-stat-value" style="color: var(--warning-color);">£<?= number_format($repaymentSummary['monthly_outgoing'] ?? 0, 0) ?></div>
+            </div>
+            <div class="repayment-stat-card">
+                <div class="repayment-stat-label">Active Investors</div>
+                <div class="repayment-stat-value"><?= $repaymentSummary['active_investors'] ?? 0 ?></div>
+            </div>
+            <div class="repayment-stat-card">
+                <div class="repayment-stat-label">Next Due Date</div>
+                <div class="repayment-stat-value" style="font-size: 16px;"><?= $repaymentSummary['next_payment_date'] ? date('M d, Y', strtotime($repaymentSummary['next_payment_date'])) : 'None' ?></div>
+            </div>
+        </div>
+    </div>
+    <?php endif; ?>
 
     <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 40px;">
         <div>
@@ -433,7 +497,6 @@ function updateRound(roundId, status) {
     }
 }
 
-// Close modal when clicking outside
 window.onclick = function(event) {
     const modal = document.getElementById('wallet-modal');
     if (event.target == modal) {

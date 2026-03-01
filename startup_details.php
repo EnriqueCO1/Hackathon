@@ -1,6 +1,8 @@
 <?php
 session_start();
 require_once 'db/config.php';
+require_once __DIR__ . "/sync_funding.php";
+syncRepayments();
 
 if (!isset($_SESSION['user_id'])) {
     header('Location: login.php');
@@ -60,6 +62,14 @@ if ($canSeeHistory) {
     $fundingHistory = $stmt->fetchAll();
 }
 
+// Check if the current user (investor) has an investment here
+$myInvestment = null;
+if ($isInvestor) {
+    $stmt = db()->prepare("SELECT * FROM investments WHERE investor_id = ? AND startup_id = ? AND status != 'rejected' LIMIT 1");
+    $stmt->execute([$user_id, $startupId]);
+    $myInvestment = $stmt->fetch();
+}
+
 // Fetch approved investments for dividends calculation (Founder only)
 $approvedInvestments = [];
 if ($isFounder) {
@@ -85,32 +95,6 @@ $goal = $startup['active_goal'] ?: 0;
 $raised = $startup['active_raised'] ?: 0;
 $progress = ($goal > 0) ? round(($raised / $goal) * 100) : 0;
 
-/**
- * Helper to calculate time left for next dividend
- */
-function getNextDividendInfo($createdAt) {
-    $created = new DateTime($createdAt);
-    $day = $created->format('d');
-    
-    $now = new DateTime();
-    $thisMonth = new DateTime($now->format('Y-m-') . $day);
-    
-    // If today is past the day, next is next month
-    if ($thisMonth <= $now) {
-        $next = clone $thisMonth;
-        $next->modify('+1 month');
-    } else {
-        $next = $thisMonth;
-    }
-    
-    $interval = $now->diff($next);
-    $days = $interval->days;
-    
-    return [
-        'date' => $next->format('M d, Y'),
-        'days_left' => $days
-    ];
-}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -228,8 +212,6 @@ function getNextDividendInfo($createdAt) {
             background: var(--success-color);
             color: #000;
         }
-        
-        /* Modal Styles */
         .modal {
             display: none;
             position: fixed;
@@ -241,7 +223,6 @@ function getNextDividendInfo($createdAt) {
             background-color: rgba(0,0,0,0.9);
             backdrop-filter: blur(4px);
         }
-        
         .follow-btn {
             padding: 16px 24px;
             border-radius: 999px;
@@ -354,9 +335,11 @@ function getNextDividendInfo($createdAt) {
                     <a href="messages.php?chat_with=<?= $startup['founder_id'] ?>" class="btn btn-secondary" style="padding: 16px 24px;">
                         <i class="far fa-comment-dots"></i> Message Founder
                     </a>
-                    <a href="invest.php?id=<?= $startup['id'] ?>" class="invest-btn">
-                        <i class="fas fa-rocket"></i> Invest Now
-                    </a>
+                    <?php if ($startup['round_status'] === 'Active'): ?>
+                        <a href="invest.php?id=<?= $startup['id'] ?>" class="invest-btn">
+                            <i class="fas fa-rocket"></i> Invest Now
+                        </a>
+                    <?php endif; ?>
                 <?php elseif ($isFounder): ?>
                     <a href="create_startup.php?id=<?= $startup['id'] ?>" class="btn btn-secondary" style="padding: 16px 24px;">
                         <i class="fas fa-edit"></i> Edit Profile
@@ -365,9 +348,42 @@ function getNextDividendInfo($createdAt) {
             </div>
         </div>
 
+        <?php if ($myInvestment): ?>
+        <!-- My Investment Card -->
+        <section class="card" style="margin-bottom: 40px; border: 2px solid var(--accent-primary) !important; background: linear-gradient(145deg, rgba(0, 242, 255, 0.05), transparent);">
+            <h2 class="section-title"><i class="fas fa-piggy-bank" style="color: var(--accent-primary);"></i> My Investment</h2>
+            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px;">
+                <div>
+                    <div class="data-label">Invested</div>
+                    <div style="font-size: 20px; font-weight: 900;">£<?= number_format($myInvestment['amount'], 2) ?></div>
+                </div>
+                <div>
+                    <div class="data-label">Total Return</div>
+                    <div style="font-size: 20px; font-weight: 900; color: var(--accent-primary);">£<?= number_format($myInvestment['total_return'], 2) ?></div>
+                </div>
+                <div>
+                    <div class="data-label">Monthly Div</div>
+                    <div style="font-size: 20px; font-weight: 900; color: #4cd964;">£<?= number_format($myInvestment['monthly_dividend'], 2) ?></div>
+                </div>
+                <div>
+                    <div class="data-label">Next Payment</div>
+                    <div style="font-size: 16px; font-weight: 900;"><?= date('M d, Y', strtotime($myInvestment['next_payment_date'])) ?></div>
+                </div>
+            </div>
+            <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.05); display: flex; justify-content: space-between; align-items: center;">
+                <div style="font-size: 13px; color: var(--text-secondary);">
+                    Interest: <strong><?= number_format($myInvestment['interest_rate'], 1) ?>%</strong> | 
+                    Term: <strong><?= $myInvestment['repayment_term'] ?> Months</strong> |
+                    Status: <strong style="color: var(--accent-primary);"><?= ($myInvestment['status'] === 'approved' ? 'ACTIVE' : strtoupper($myInvestment['status'])) ?></strong>
+                </div>
+                <a href="portfolio.php" class="btn btn-secondary" style="padding: 8px 16px; font-size: 12px;">Full Portfolio</a>
+            </div>
+        </section>
+        <?php endif; ?>
+
         <?php if ($startup['round_status'] === 'Active'): ?>
         <!-- Funding Progress -->
-        <section class="card" style="margin-bottom: 40px; border-color: var(--accent-primary) !important;">
+        <section class="card" style="margin-bottom: 40px;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
                 <h2 class="section-title" style="margin-bottom: 0;"><i class="fas fa-chart-pie" style="color: var(--accent-primary);"></i> Active Funding Round</h2>
                 <span style="font-weight: 800; color: var(--accent-primary);"><?= $progress ?>% Complete</span>
@@ -427,33 +443,33 @@ function getNextDividendInfo($createdAt) {
                     <div style="font-size: 24px; font-weight: 900; color: var(--accent-primary); margin-top: 5px;">£<?= number_format($startup['funding_raised'], 2) ?></div>
                 </div>
             </div>
-            <p style="margin-top: 20px; color: var(--text-secondary); font-size: 13px; opacity: 0.8;">
-                <i class="fas fa-info-circle"></i> This pot holds all investments received. You can withdraw funds for business operations or add funds to cover investor dividends.
-            </p>
         </section>
         <?php endif; ?>
 
         <?php if ($isFounder && !empty($approvedInvestments)): ?>
         <!-- Dividend Management (Founder Only) -->
         <section class="card" style="margin-bottom: 40px; border-color: var(--success-color) !important;">
-            <h2 class="section-title"><i class="fas fa-hand-holding-usd" style="color: var(--success-color);"></i> Monthly Dividends Due</h2>
+            <h2 class="section-title"><i class="fas fa-hand-holding-usd" style="color: var(--success-color);"></i> Active Repayments</h2>
             <div style="margin-bottom: 20px;">
-                <p style="color: var(--text-secondary); font-size: 14px;">Track upcoming monthly payments to your investors based on your <strong><?= number_format($startup['founder_return_rate'] ?? 0, 1) ?>%</strong> offered return.</p>
+                <p style="color: var(--text-secondary); font-size: 14px;">Tracking monthly payments to your active investors.</p>
             </div>
             
             <?php foreach ($approvedInvestments as $inv): 
-                $monthlyYield = ($inv['amount'] * ($startup['founder_return_rate'] ?? 0) / 100) / 12;
-                $nextPay = getNextDividendInfo($inv['created_at']);
+                $monthlyYield = $inv['monthly_dividend'];
+                $nextPayDate = $inv['next_payment_date'];
+                $daysLeft = (new DateTime())->diff(new DateTime($nextPayDate))->days;
             ?>
                 <div class="dividend-item">
                     <div>
                         <div style="font-weight: 700; font-size: 15px;"><?= htmlspecialchars($inv['investor_name']) ?></div>
-                        <div style="font-size: 12px; color: var(--text-secondary);">Invested £<?= number_format($inv['amount']) ?></div>
+                        <div style="font-size: 12px; color: var(--text-secondary);">
+                            £<?= number_format($inv['amount']) ?> @ <?= number_format($inv['interest_rate'], 1) ?>% over <?= $inv['repayment_term'] ?>mo
+                        </div>
                     </div>
                     <div style="text-align: right;">
                         <div style="font-size: 18px; font-weight: 900; color: #fff;">£<?= number_format($monthlyYield, 2) ?></div>
-                        <div style="font-size: 11px; color: <?= $nextPay['days_left'] < 7 ? 'var(--error-color)' : 'var(--success-color)' ?>; font-weight: 700;">
-                            <i class="far fa-clock"></i> <?= $nextPay['days_left'] ?> days left
+                        <div style="font-size: 11px; color: <?= $daysLeft < 7 ? 'var(--error-color)' : 'var(--success-color)' ?>; font-weight: 700;">
+                            <i class="far fa-clock"></i> Next: <?= date('M d', strtotime($nextPayDate)) ?> (<?= $daysLeft ?>d)
                         </div>
                     </div>
                 </div>
@@ -467,19 +483,9 @@ function getNextDividendInfo($createdAt) {
             <p style="font-size: 18px; line-height: 1.6; color: var(--text-primary);">
                 <?= nl2br(htmlspecialchars($startup['product_service'])) ?>
             </p>
-            
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 40px;">
-                <div>
-                    <h4 style="color: var(--text-secondary); text-transform: uppercase; font-size: 12px; letter-spacing: 1px;">Business Model</h4>
-                    <p style="font-weight: 700; font-size: 16px; color: var(--text-primary);"><?= htmlspecialchars($startup['business_model']) ?></p>
-                </div>
-                <div>
-                    <h4 style="color: var(--text-secondary); text-transform: uppercase; font-size: 12px; letter-spacing: 1px;">Operational Stage</h4>
-                    <p style="font-weight: 700; font-size: 16px; color: var(--text-primary);"><?= htmlspecialchars($startup['operational_stage']) ?></p>
-                </div>
-            </div>
         </section>
 
+        <!-- Financial Health -->
         <section class="card" style="margin-bottom: 40px;">
             <h2 class="section-title"><i class="fas fa-chart-line" style="color: var(--accent-primary);"></i> Financial Health</h2>
             
@@ -495,19 +501,7 @@ function getNextDividendInfo($createdAt) {
                     </div>
                 </div>
             </div>
-            <div style="background: var(--bg-color); padding: 15px; border-radius: 12px; margin-bottom: 25px; border: 1px solid var(--border-color);">
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
-                    <div>
-                        <div class="data-label" style="font-size: 10px;">Outstanding Debt</div>
-                        <div style="font-size: 14px; color: var(--text-primary);"><?= htmlspecialchars($startup['outstanding_debt'] ?: 'None') ?></div>
-                    </div>
-                    <div>
-                        <div class="data-label" style="font-size: 10px;">Accounts Receivable/Payable</div>
-                        <div style="font-size: 14px; color: var(--text-primary);"><?= htmlspecialchars($startup['accounts_receivable_payable'] ?: 'N/A') ?></div>
-                    </div>
-                </div>
-            </div>
-            
+
             <h4 style="margin-bottom: 15px; font-size: 14px; text-transform: uppercase; color: var(--text-secondary); opacity: 0.7;">Historical Documentation</h4>
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                 <?php 
@@ -530,25 +524,25 @@ function getNextDividendInfo($createdAt) {
         <!-- Return Rates Comparison -->
         <section class="card" style="margin-bottom: 40px; border-color: var(--accent-primary) !important;">
             <h2 style="margin-top: 0; margin-bottom: 25px; display: flex; align-items: center; gap: 12px;">
-                <i class="fas fa-percentage" style="color: var(--accent-primary);"></i> Expected Investor Returns
+                <i class="fas fa-percentage" style="color: var(--accent-primary);"></i> Investment Terms
             </h2>
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px;">
                 <div style="padding: 20px; background: var(--bg-color); border-radius: 12px; border: 1px solid var(--border-color); text-align: center;">
-                    <div style="font-size: 12px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px;">Platform Recommendation</div>
-                    <div style="font-size: 32px; font-weight: 900; color: var(--accent-primary);"><?= number_format($startup['recommended_return_rate'] ?? 5.0, 1) ?>%</div>
-                    <div style="font-size: 11px; color: var(--text-secondary); margin-top: 5px;">AI analysis based on uploaded financials</div>
+                    <div style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px;">Interest Rate</div>
+                    <div style="font-size: 28px; font-weight: 900; color: var(--accent-primary);"><?= number_format($startup['founder_return_rate'] ?? 0, 1) ?>%</div>
                 </div>
                 <div style="padding: 20px; background: var(--bg-color); border-radius: 12px; border: 1px solid var(--border-color); text-align: center;">
-                    <div style="font-size: 12px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px;">Founder's Proposal</div>
-                    <div style="font-size: 32px; font-weight: 900; color: #fff;">
-                        <?= $startup['founder_return_rate'] !== null ? number_format($startup['founder_return_rate'], 1) . '%' : 'N/A' ?>
-                    </div>
-                    <div style="font-size: 11px; color: var(--text-secondary); margin-top: 5px;">Target annual dividend yield set by founder</div>
+                    <div style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px;">Repayment Term</div>
+                    <div style="font-size: 28px; font-weight: 900; color: #fff;"><?= $startup['repayment_term'] ?? 12 ?> Mo</div>
+                </div>
+                <div style="padding: 20px; background: var(--bg-color); border-radius: 12px; border: 1px solid var(--border-color); text-align: center;">
+                    <div style="font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px;">Min Invest</div>
+                    <div style="font-size: 28px; font-weight: 900; color: #fff;">£50</div>
                 </div>
             </div>
             <?php if (!empty($startup['recommended_return_reasoning'])): ?>
                 <div style="margin-top: 20px; padding: 15px; background: var(--surface-color); border-radius: 12px; border: 1px solid var(--border-color); font-size: 13px; line-height: 1.5; color: var(--text-secondary);">
-                    <div style="font-weight: 700; margin-bottom: 5px; color: var(--accent-primary); text-transform: uppercase; font-size: 10px; letter-spacing: 0.5px;">Calculation Reasoning</div>
+                    <div style="font-weight: 700; margin-bottom: 5px; color: var(--accent-primary); text-transform: uppercase; font-size: 10px; letter-spacing: 0.5px;">AI Yield Recommendation: <?= number_format($startup['recommended_return_rate'] ?? 5.0, 1) ?>%</div>
                     <?= htmlspecialchars($startup['recommended_return_reasoning']) ?>
                 </div>
             <?php endif; ?>
@@ -569,25 +563,11 @@ function getNextDividendInfo($createdAt) {
                             ?>
                             <div style="display: flex; align-items: center; justify-content: space-between; padding: 20px; background: var(--elevated-color); border-radius: 12px; border: 1px solid var(--border-color);">
                                 <div style="display: flex; align-items: center; gap: 15px;">
-                                    <?php if ($inv['investor_user_id']): ?>
-                                        <a href="profile.php?id=<?= $inv['investor_user_id'] ?>" style="text-decoration: none;">
-                                            <div style="width: 45px; height: 45px; border-radius: 8px; background: var(--surface-color); display: flex; align-items: center; justify-content: center;">
-                                                <span style="font-weight: 800; color: var(--accent-primary);"><?= substr($investorName, 0, 1) ?></span>
-                                            </div>
-                                        </a>
-                                    <?php else: ?>
-                                        <div style="width: 45px; height: 45px; border-radius: 8px; background: var(--surface-color); display: flex; align-items: center; justify-content: center;">
-                                            <span style="font-weight: 800; color: var(--accent-primary);"><?= substr($investorName, 0, 1) ?></span>
-                                        </div>
-                                    <?php endif; ?>
+                                    <div style="width: 45px; height: 45px; border-radius: 8px; background: var(--surface-color); display: flex; align-items: center; justify-content: center;">
+                                        <span style="font-weight: 800; color: var(--accent-primary);"><?= substr($investorName, 0, 1) ?></span>
+                                    </div>
                                     <div>
-                                        <div style="font-weight: 700; color: var(--text-primary);">
-                                            <?php if ($inv['investor_user_id']): ?>
-                                                <a href="profile.php?id=<?= $inv['investor_user_id'] ?>" style="color: inherit; text-decoration: none;"><?= htmlspecialchars($investorName) ?></a>
-                                            <?php else: ?>
-                                                <?= htmlspecialchars($investorName) ?>
-                                            <?php endif; ?>
-                                        </div>
+                                        <div style="font-weight: 700; color: var(--text-primary);"><?= htmlspecialchars($investorName) ?></div>
                                         <div style="font-size: 12px; color: var(--text-secondary);"><?= date('M d, Y', strtotime($inv['created_at'])) ?></div>
                                     </div>
                                 </div>
@@ -679,7 +659,6 @@ document.getElementById('wallet-form').addEventListener('submit', function(e) {
     });
 });
 
-// Close modal when clicking outside
 window.onclick = function(event) {
     const modal = document.getElementById('wallet-modal');
     if (event.target == modal) {

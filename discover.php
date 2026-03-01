@@ -209,13 +209,13 @@ $browseStartups = $stmt->fetchAll();
             $isFollowing = in_array($s['id'], $followedStartups);
         ?>
             <div class="card" onclick="location.href='startup_details.php?id=<?= $s['id'] ?>'" style="cursor: pointer; position: relative;">
-                <div style="display: flex; gap: 20px; align-items: center; margin-bottom: 24px;">
-                    <div style="width: 60px; height: 60px; background: var(--accent-primary); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 900; color: #000;">
+                <div style="display: flex; gap: 20px; align-items: center; margin-bottom: 20px;">
+                    <div style="width: 50px; height: 50px; background: var(--accent-primary); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 900; color: #000;">
                         <?= substr($s['name'], 0, 1) ?>
                     </div>
                     <div style="flex: 1;">
-                        <div style="font-weight: 800; font-size: 20px; color: var(--text-primary);"><?= htmlspecialchars($s['name']) ?></div>
-                        <div style="font-size: 13px; color: var(--text-secondary);">by <?= htmlspecialchars($s['founder_name']) ?></div>
+                        <div style="font-weight: 800; font-size: 18px; color: var(--text-primary);"><?= htmlspecialchars($s['name']) ?></div>
+                        <div style="font-size: 12px; color: var(--text-secondary);">by <?= htmlspecialchars($s['founder_name']) ?></div>
                     </div>
                     <button class="follow-btn <?= $isFollowing ? 'active' : '' ?>" 
                             data-id="<?= $s['id'] ?>" 
@@ -224,14 +224,24 @@ $browseStartups = $stmt->fetchAll();
                         <i class="<?= $isFollowing ? 'fas' : 'far' ?> fa-heart"></i>
                     </button>
                 </div>
-                <p style="color: var(--text-secondary); font-size: 14px; margin-bottom: 24px; line-height: 1.6; height: 42px; overflow: hidden;">
+                <p style="color: var(--text-secondary); font-size: 13px; margin-bottom: 20px; line-height: 1.5; height: 39px; overflow: hidden;">
                     <?= htmlspecialchars(substr($s['description'], 0, 100)) ?>...
                 </p>
-                <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <?php if (!empty($s['industry'])): ?>
-                        <span style="font-size: 11px; font-weight: 700; color: var(--accent-primary); text-transform: uppercase; background: var(--bg-color); padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border-color);"><?= htmlspecialchars($s['industry']) ?></span>
-                    <?php endif; ?>
-                    <span style="font-weight: 900; color: var(--text-primary);">£<?= number_format($s['active_raised']) ?></span>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px;">
+                    <div style="background: rgba(255,255,255,0.03); padding: 8px; border-radius: 8px; border: 1px solid var(--border-color); text-align: center;">
+                        <div style="font-size: 9px; color: var(--text-secondary); text-transform: uppercase;">Rate</div>
+                        <div style="font-size: 13px; font-weight: 800; color: var(--accent-primary);"><?= number_format($s['founder_return_rate'] ?? 0, 1) ?>%</div>
+                    </div>
+                    <div style="background: rgba(255,255,255,0.03); padding: 8px; border-radius: 8px; border: 1px solid var(--border-color); text-align: center;">
+                        <div style="font-size: 9px; color: var(--text-secondary); text-transform: uppercase;">Term</div>
+                        <div style="font-size: 13px; font-weight: 800; color: #fff;"><?= $s['repayment_term'] ?? 12 ?> Mo</div>
+                    </div>
+                </div>
+
+                <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border-color); padding-top: 15px;">
+                    <span style="font-size: 11px; font-weight: 700; color: var(--text-secondary); text-transform: uppercase;"><?= htmlspecialchars($s['industry']) ?></span>
+                    <span style="font-weight: 900; color: var(--text-primary);">£<?= number_format($s['active_raised']) ?> Raised</span>
                 </div>
             </div>
         <?php endforeach; ?>
