@@ -79,8 +79,8 @@ if ($user['role'] === 'founder') {
     // Repayment Summary Calculation
     $stmt = db()->prepare("
         SELECT 
-            SUM(i.amount) as total_raised,
-            SUM(i.total_return) as total_obligation,
+            SUM(CASE WHEN i.status IN ('approved', 'completed') THEN i.amount ELSE 0 END) as total_raised,
+            SUM(CASE WHEN i.status IN ('approved', 'completed') THEN i.total_return ELSE 0 END) as total_obligation,
             SUM(CASE WHEN i.status = 'approved' THEN i.monthly_dividend ELSE 0 END) as monthly_outgoing,
             COUNT(DISTINCT CASE WHEN i.status = 'approved' THEN i.investor_id END) as active_investors,
             MIN(CASE WHEN i.status = 'approved' THEN i.next_payment_date END) as next_payment_date

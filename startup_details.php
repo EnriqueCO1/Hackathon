@@ -457,13 +457,13 @@ $progress = ($goal > 0) ? round(($raised / $goal) * 100) : 0;
             <?php foreach ($approvedInvestments as $inv): 
                 $monthlyYield = $inv['monthly_dividend'];
                 $nextPayDate = $inv['next_payment_date'];
-                $daysLeft = (new DateTime())->diff(new DateTime($nextPayDate))->days;
+                $daysLeft = (new DateTime())->diff(new DateTime($nextPayDate))->format("%r%a");
             ?>
                 <div class="dividend-item">
                     <div>
                         <div style="font-weight: 700; font-size: 15px;"><?= htmlspecialchars($inv['investor_name']) ?></div>
                         <div style="font-size: 12px; color: var(--text-secondary);">
-                            £<?= number_format($inv['amount']) ?> @ <?= number_format($inv['interest_rate'], 1) ?>% over <?= $inv['repayment_term'] ?>mo
+                            £<?= number_format($inv['amount']) ?> @ <?= number_format($inv['interest_rate'] ?: 0, 1) ?>% over <?= $inv['repayment_term'] ?: 12 ?>mo
                         </div>
                     </div>
                     <div style="text-align: right;">
