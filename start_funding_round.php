@@ -41,6 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($goal < 100) {
         $error = "Minimum funding goal is £100.";
     }
+    $repayment_term = (int)($_POST["repayment_term"] ?? 12);
 
     if (!$error) {
         db()->beginTransaction();
